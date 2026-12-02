@@ -40,6 +40,7 @@ def main():
                 .replace("__ORGANISATION__", skydda((HAR.parent / "schemawebb" / "statisk" / "organisation.js").read_text(encoding="utf-8")))
                 .replace("__ENHETSFIL__", skydda((HAR.parent / "schemawebb" / "statisk" / "enhetsfil.js").read_text(encoding="utf-8")))
                 .replace("__BEMANNINGSBALANS__", skydda((HAR.parent / "schemawebb" / "statisk" / "bemanningsbalans.js").read_text(encoding="utf-8")))
+                .replace("__PASSFLYTT__", skydda((HAR.parent / "schemawebb/statisk/passflytt.js").read_text(encoding="utf-8")))
                 .replace("__GRAFER__", skydda((HAR.parent / "schemawebb" / "statisk" / "grafer.js").read_text(encoding="utf-8")))
                 .replace("__ANALYS__", skydda((HAR / "analys.js").read_text(encoding="utf-8")))
                 .replace("__GRUND__", (HAR.parent / "schemawebb" / "grund_forskola.json").read_text(encoding="utf-8").replace("</", "<\\/"))

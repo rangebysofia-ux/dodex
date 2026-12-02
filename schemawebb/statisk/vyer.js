@@ -300,7 +300,7 @@ function cellInfo(res) {
   if (!st.valdCell) return `<span class="dampad">Tryck på ett pass för tider, rast och arbetstid. Tryck på ett namn för personens schema.</span>`;
   const i = st.valdCell.lastIndexOf(":"), pid = st.valdCell.slice(0, i), d = +st.valdCell.slice(i + 1), p = res.schema[pid]?.[d];
   if (!p) return "";
-  return `<b>${esc(pid)}</b>, vecka ${Math.floor(d / 7) + 1} ${DAGAR[d % 7]}: ${DELAR[p.dygnsdel]?.toLowerCase() || ""}pass <span class="mono">${p.start}–${p.slut}</span>, rast ${p.rast} min, arbetstid ${timmar(p.netto)}.${p.extra_helg ? " Extra helgpass (undantag från varannan helg)." : ""}${(p.aktiviteter || []).map(a => ` ★ ${esc(a.namn || a.id)} ${a.start}–${a.slut}.`).join("")}${GRAF.obPassText(pid, d, res, st.korning.indata).replace("\n", " ")}`;
+  return `<button type="button" data-g="passflytt">Simulera flytt</button> <b>${esc(pid)}</b>, vecka ${Math.floor(d / 7) + 1} ${DAGAR[d % 7]}: ${DELAR[p.dygnsdel]?.toLowerCase() || ""}pass <span class="mono">${p.start}–${p.slut}</span>, rast ${p.rast} min, arbetstid ${timmar(p.netto)}.${p.extra_helg ? " Extra helgpass (undantag från varannan helg)." : ""}${(p.aktiviteter || []).map(a => ` ★ ${esc(a.namn || a.id)} ${a.start}–${a.slut}.`).join("")}${GRAF.obPassText(pid, d, res, st.korning.indata).replace("\n", " ")}`;
 }
 
 // Klockslag: hur många som är i tjänst under dygnet, och vem som arbetar när.
@@ -709,6 +709,7 @@ async function vyKlick(g, el) {
     case "person": st.sv.person = el.dataset.v || null;
       history.replaceState(null, "", `#/e/${st.enhet.id}/personer/${st.korning.id}${st.sv.person ? "?p=" + encodeURIComponent(st.sv.person) : ""}`);
       return ritaKorningsvy();
+    case "passflytt": {const i=st.valdCell.lastIndexOf(":");return PASSFLYTT.oppna(st.korning.resultat, st.korning.indata, st.valdCell.slice(0,i), +st.valdCell.slice(i+1));}
     case "cell":
       st.valdCell = st.valdCell === el.dataset.c ? null : el.dataset.c;
       document.querySelectorAll(".pass.vald").forEach(b => b.classList.remove("vald"));

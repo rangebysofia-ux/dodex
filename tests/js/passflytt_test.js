@@ -1,0 +1,21 @@
+const assert = require("node:assert/strict");
+const {prova} = require("../../schemawebb/statisk/passflytt");
+const p=(start,slut)=>({start,slut,dygnsdel:"morgon"});
+const rad=[p("07:00","15:00"),null,null,p("14:00","22:00"),null,p("02:00","10:00"),null];
+const run=(r=rad,d=4,s="2026-03-16")=>prova(r,0,d,s);
+const orig=JSON.stringify(rad);
+assert.deepEqual([run().fore,run().efter,run().status],[540,660,"stopp"]);
+assert.equal(JSON.stringify(rad),orig);
+const exakt=[...rad];exakt[3]=p("12:00","20:00");
+assert.equal(run(exakt).status,"klar");
+exakt[3]=p("12:00","20:01");assert.equal(run(exakt).fore,659);
+assert.equal(run(rad,6).status,"okand");
+assert.equal(run(rad,3).status,"stopp");
+const natt=[p("21:00","07:00"),null,p("08:00","12:00"),null,p("17:00","23:00")];
+assert.equal(run(natt,3).efter,600);
+const sommar=[p("08:00","12:00"),null,null,null,null,p("14:00","21:00"),null,p("12:00","15:00")];
+assert.equal(run(sommar,6,"2026-03-23").fore,600);
+assert.equal(run(sommar,6,"2026-10-19").fore,720);
+for(const s of ["2026-03-23","2026-10-19"]){const amb=[...sommar];amb[0]=p("02:30","10:00");assert.equal(run(amb,6,s).status,"okand")}
+assert.equal(run([p("07:00","15:00"),null,null,null,null,null],2).status,"okand");
+console.log("Passflytt: godkända gränsfall, natt, periodkant och tidsomställningar.");
