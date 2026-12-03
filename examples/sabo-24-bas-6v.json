@@ -1,7 +1,5 @@
 {
   "beskrivning": "Fiktivt test: särskilt boende med 24 platser och två avdelningar. Sex veckor, 37 timmar för dag/kväll, natt separat. Samma kompetensfördelning och bemanning som tidigare grundtest, men med hemavdelning för varje medarbetare. INTE verkliga uppgifter om Partille.",
-  "scenario": "sabo_24_bas",
-  "forvantat_syfte": "Kontroll av vila, varannan helg, kontinuitet, dag/kväll och natt. Resultat mäts vid faktisk körning, inget godkänt resultat antas här.",
   "enhet": "FIKTIVT SÄBO – 24 platser (2 avdelningar)",
   "veckor": 6,
   "cykliskt": true,

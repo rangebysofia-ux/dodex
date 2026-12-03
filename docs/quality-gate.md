@@ -53,3 +53,5 @@ automatiska fallback-anrop som oavsiktligt skickar data till annan leverantör.
 - `REVIEW.md` ligger på `test`. Om ett visst Claude Code-kommando hämtar
   granskningsfilen från standardgrenen `main`, används den inte där förrän
   publicering uttryckligen godkänns.
+
+AI-kontrollmodulen `dodexai` ska finnas i `pyproject.toml` vid paketinstallation.
