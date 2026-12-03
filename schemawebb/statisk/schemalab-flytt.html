@@ -1,0 +1,4 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Schemalab – simulera flytt</title><link rel="stylesheet" href="stil.css"><main style="max-width:45rem;margin:2rem auto;padding:1rem"><h1>Schemalab: simulera flytt</h1><p>Fiktivt scenario: P01 har ett resurspass på onsdag och arbetar fredag till 22. Lördag saknar ett dagpass. Prova vad som händer om onsdagens 07–15 flyttas till lördag.</p><button id="prova">Simulera flytt</button></main><script src="grafer.js"></script><script src="passflytt.js"></script><script>
+const D={dygnsdel:"morgon",start:"07:00",slut:"15:00"},K={dygnsdel:"kvall",start:"14:00",slut:"22:00"};
+document.getElementById("prova").onclick=()=>PASSFLYTT.oppna({veckor:1,schema:{P01:[D,null,D,null,K,null,D],P02:[D,D,D,D,D,null,D]}},{startdatum:"2026-12-07",behov:{alla:{morgon:1}}},"P01",2);
+</script></html>

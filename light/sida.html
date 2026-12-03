@@ -434,6 +434,7 @@ td:has(> .pass.jourdel-2) { padding-left: 0 !important; }
 <script>__MOTOR_HUVUDTRAD__</script>
 <script>__ASSISTENT__</script>
 <script>__OB__</script>
+<script>__PASSFLYTT__</script>
 <script>__GRAFER__</script>
 <script>__BEMANNINGSBALANS__</script>
 <script>__INKLISTRING__</script>
@@ -1059,6 +1060,7 @@ document.addEventListener("click", async ev => {
     case "ta-bort-korning": { const k = st.korningar.find(x => x.id === el.dataset.id); if (k.godkand) return meddela("Ett godkänt schema är låst och kan inte tas bort."); await lager.taBortKorning(k); st.korningar = st.korningar.filter(x => x !== k); return ritaKorningar(); }
     case "till-enhet": return oppna(st.enhet, { installningar: true });
     case "vecka": st.vecka = +el.dataset.v; st.cell = null; return ritaResultat();
+    case "passflytt": {const [pid,d]=st.cell.split("|");return PASSFLYTT.oppna(st.korning.resultat,st.korning.indata,pid,+d);}
     case "cell": {
       st.cell = st.cell === el.dataset.c ? null : el.dataset.c;
       document.querySelectorAll(".pass.vald").forEach(b => b.classList.remove("vald")); if (st.cell) el.classList.add("vald");
@@ -1885,7 +1887,7 @@ function dagTabell(res, dagar, period) {
 function cellInfo() {
   if (!st.cell) return `<span class="dampad">Tryck på ett pass för tider och rast.</span>`;
   const [p, d] = st.cell.split("|"), x = st.korning.resultat.schema[p][+d];
-  return `<b>${esc(p)}</b>, vecka ${Math.floor(d / 7) + 1} ${DAGAR[d % 7]}: ${DELAR[x.dygnsdel].toLowerCase()} <span class="mono">${x.start}–${x.slut}</span>, rast ${x.rast} min, arbetstid ${timmar(x.netto)}.${(x.aktiviteter || []).map(a => ` ★ ${esc(a.namn || a.id)} ${a.start}–${a.slut}.`).join("")}${GRAF.obPassText(p, +d, st.korning.resultat, st.korning.indata).replace("\n", " ")}`;
+  return `<button type="button" data-g="passflytt">Simulera flytt</button> <b>${esc(p)}</b>, vecka ${Math.floor(d / 7) + 1} ${DAGAR[d % 7]}: ${DELAR[x.dygnsdel].toLowerCase()} <span class="mono">${x.start}–${x.slut}</span>, rast ${x.rast} min, arbetstid ${timmar(x.netto)}.${(x.aktiviteter || []).map(a => ` ★ ${esc(a.namn || a.id)} ${a.start}–${a.slut}.`).join("")}${GRAF.obPassText(p, +d, st.korning.resultat, st.korning.indata).replace("\n", " ")}`;
 }
 
 // ------------------------------------------------------------------ export
