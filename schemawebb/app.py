@@ -857,6 +857,40 @@ def assistent_status():
 
 @app.post("/api/assistent", dependencies=[Depends(inloggad)])
 def assistent(a: AssistentIn):
+    from schemawebb import ai_core, ai_control
+    if not assistent_status()["tillganglig"]:
+        return _assistent_anrop(a)
+    provider = ai_core.provider()
+    model = os.environ.get("DODEX_OPENAI_MODEL", "") if provider == "openai" else os.environ.get("SCHEMA_ASSISTENT_MODELL", "claude-opus-5-5")
+    try:
+        call_id = ai_control.reserve(provider, model)
+    except ai_control.QuotaExceeded:
+        raise HTTPException(429, "Dagens AI-kvot är förbrukad. Schemaplanering utan AI fungerar fortfarande.")
+    except (ValueError, OSError):
+        raise HTTPException(503, "AI-kvoten kunde inte kontrolleras.")
+    start = time.monotonic()
+    result = None
+    try:
+        result = _assistent_anrop(a)
+        return result
+    finally:
+        ai_control.finish(call_id, result is not None, round((time.monotonic()-start)*1000),
+                          result.get("ai_usage") if result else None)
+
+
+@app.get("/api/ai-control", dependencies=[Depends(chef)])
+def ai_control_status():
+    from schemawebb import ai_core, ai_control
+    return {**ai_control.summary(), "provider": ai_core.provider(),
+            "configured": assistent_status()["tillganglig"]}
+
+
+@app.get("/ai-control", dependencies=[Depends(chef)])
+def ai_control_page():
+    return FileResponse(STATISK / "ai-control.html")
+
+
+def _assistent_anrop(a: AssistentIn):
     from schemawebb import ai_core
     if ai_core.provider() != "anthropic":
         if not ai_core.available():
@@ -897,7 +931,10 @@ def assistent(a: AssistentIn):
     except anthropic.APIConnectionError:
         raise HTTPException(502, "Kunde inte nå Claude. Kontrollera internetanslutningen.")
     return {"content": [b.model_dump(mode="json", exclude_none=True) for b in svar.content],
-            "stop_reason": svar.stop_reason}
+            "stop_reason": svar.stop_reason,
+            "ai_usage": {"provider": "anthropic",
+                         "input_tokens": getattr(getattr(svar, "usage", None), "input_tokens", None),
+                         "output_tokens": getattr(getattr(svar, "usage", None), "output_tokens", None)}}
 
 
 @app.get("/halsa")
