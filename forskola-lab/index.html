@@ -1,0 +1,124 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dodex · Förskola Lab</title><style>
+:root{font:15px system-ui;color:#18324a;background:#f4f7fa}body{max-width:1450px;margin:auto;padding:20px}h1{margin:0}h2{font-size:18px}header,.panel{background:white;border:1px solid #dfe7ef;border-radius:16px;padding:18px;margin:12px 0}.muted{color:#536b81}.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center}label{display:inline-flex;align-items:center;gap:6px}button,select,input{font:inherit;padding:8px;border:1px solid #b5c5d4;border-radius:8px;background:white}button{cursor:pointer;background:#245b79;color:white}.secondary{background:white;color:#245b79}button:disabled{opacity:.5}.kpis{display:flex;flex-wrap:wrap;gap:12px}.kpi{padding:10px 16px;border:1px solid #dfe7ef;border-radius:12px;min-width:110px}.kpi strong{display:block;font-size:23px}.scroll{overflow:auto}table{border-collapse:collapse;min-width:700px;width:100%;font-size:13px}th,td{padding:8px;border:1px solid #e0e8ee;text-align:center;white-space:nowrap}th{background:#e8eff5}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#fff}tr.group td{background:#dce9f2;font-weight:700;text-align:left}.open{background:#b8dfc7}.close{background:#d9c6ed}.mid{background:#eef1f4}.short{background:#fce0e0}.exact{background:#dcefe1}.over{background:#e1edf9}.err{color:#a12727}.ok{color:#236344}small{display:block;color:#546a7b}.tag{padding:4px 8px;border-radius:6px;display:inline-block}summary{cursor:pointer}#message{font-weight:600}a{color:#245b79}
+</style><body><header><p class="muted">DODEX / FRISTÅENDE TESTMODUL</p><h1>Förskola · Schemagenerator</h1><p>7 avdelningar · 27 fiktiva medarbetare · 4 veckor · 06:00–18:00</p><p class="muted">Testmiljö utan personuppgifter. Inte ett godkänt tjänstgöringsschema.</p></header>
+<section class="panel"><h2>Inställningar</h2><div class="controls"><label><input id="rolling" type="checkbox" checked>Rullande fredagar</label><label><input id="fair" type="checkbox" checked>Rättvisa öppningar/stängningar</label><label><input id="attendance" type="checkbox" checked>Närvarostyrt behov</label><label><input type="checkbox" checked disabled>Hemmaavdelning</label><label>Barn per pedagog (testvärde)<input id="ratio" type="number" min="1" max="40" value="8" style="width:60px"></label><button id="generate">Lägg schema</button><button id="csv" class="secondary">Exportera CSV</button></div><p class="muted">40 timmar/vecka vid heltid, rast 30 min vid längre pass. Bemanningskvoten är endast ett fiktivt planeringsvärde, inte en nationell norm.</p><p id="message" role="status"></p></section>
+<section class="panel"><h2>Resultat</h2><div id="kpis" class="kpis"></div><p id="warnings"></p></section>
+<section class="panel"><h2>Grundschema</h2><div class="controls"><label>Vecka <select id="week"><option value="all">Hela perioden</option><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label><label>Avdelning <select id="dept"></select></label><span class="tag open">Öppning</span><span class="tag mid">Mellan</span><span class="tag close">Stängning</span></div><div id="schedule" class="scroll"></div></section>
+<section class="panel"><h2>Bemanningsbalans per halvtimme</h2><p class="muted">Planerat/behov, raster borttagna. Rött = underskott, grönt = exakt, blått = över behov.</p><label>Dag <select id="day"></select></label><div id="heat" class="scroll"></div></section>
+<section class="panel"><h2>Regelkontroll och individfördelning</h2><details open><summary>Avvikelser i modellerade regler</summary><div id="errors"></div></details><div id="stats" class="scroll"></div></section>
+<script>
+function defaults(){
+ const names=["Solen","Månen","Stjärnan","Vinden","Havet","Skogen","Ängen"];
+ const children=[2,3,5,7,9,12,14,16,16,16,16,16,16,16,15,14,12,10,8,7,5,4,3,1];
+ return {open:360,close:1080,weeks:4,rolling:true,fair:true,home:true,attendance:true,rest:660,weeklyRest:2160,fullWeek:2400,ratio:8,departments:names.map((name,i)=>({name,children:children.map((n,j)=>i<6&&j>=7&&j<=12?n+(i%3):n)})),people:names.flatMap((name,i)=>Array.from({length:i===6?3:4},(_,j)=>({id:`P${i*4+j+1}`,name:`Pedagog ${i*4+j+1}`,dept:i,role:j===0?"Förskollärare":j===3?"Resurs":"Barnskötare",fte:j===3?[50,75,50,75,50,75][i]:100})))};
+}
+
+function dayMap(c){return Array.from({length:c.weeks*5},(_,d)=>c.rolling?(d%5===4?Math.floor(d/5)%4:d%5):d);}
+
+function demand(c,dept,slot){return c.attendance?Math.max(1,Math.ceil(c.departments[dept].children[slot]/c.ratio)):(slot>=4&&slot<18?2:1);}
+
+function shift(p,start,c){const work=c.fullWeek*p.fte/500, lunch=work>300?30:0;return {id:p.id,dept:p.dept,start,end:start+work+lunch,breakStart:lunch?start+240:null,breakEnd:lunch?start+270:null};}
+
+function active(s,t){return s.start<=t&&s.end>=t+30&&(s.breakStart===null||s.breakEnd<=t||s.breakStart>=t+30);}
+
+function permutations(a){return a.length===0?[[]]:a.flatMap((x,i)=>permutations(a.filter((_,j)=>i!==j)).map(p=>[x,...p]));}
+
+function candidateProfiles(c,dept){
+ const people=c.people.filter(p=>p.dept===dept), full=people.filter(p=>p.fte===100), part=people.filter(p=>p.fte!==100);
+ if(full.length!==3||part.length>1)throw Error("Demo kräver tre heltider och högst en deltidsresurs per avdelning.");
+ const rows=[],o=c.open,z=c.close,fullSpan=c.fullWeek/5+30;
+ const starts=[[o,o+90,z-fullSpan],[o+60,o+120,z-fullSpan],[o,o+90,z-fullSpan-60]];
+ for(const st of starts)for(const perm of permutations(full)){
+   const f=perm.map((p,i)=>shift(p,st[i],c));
+   const alternatives=part.length?Array.from({length:Math.floor((z-o-(c.fullWeek*part[0].fte/500+(c.fullWeek*part[0].fte/500>300?30:0)))/30)+1},(_,i)=>[shift(part[0],o+i*30,c)]):[[]];
+   for(const a of alternatives){const row=[...f,...a];if(row.some(s=>s.start<o||s.end>z))continue;
+    let shortage=0,surplus=0;
+    for(let t=o;t<z;t+=30){const n=row.filter(s=>active(s,t)).length,need=demand(c,dept,(t-o)/30);shortage+=Math.max(0,need-n);surplus+=Math.max(0,n-need);}
+    const op=people.map(p=>Number(row.some(s=>s.id===p.id&&s.start===o))),cl=people.map(p=>Number(row.some(s=>s.id===p.id&&s.end===z)));
+    if(!op.some(Boolean)||!cl.some(Boolean))continue;
+    rows.push({row,shortage,surplus,op,cl,extra:Math.max(0,op.reduce((a,b)=>a+b,0)-1)+Math.max(0,cl.reduce((a,b)=>a+b,0)-1)});
+   }
+ }
+ if(!rows.length)throw Error("Inga passprofiler ryms inom öppettiden.");return rows;
+}
+
+function generate(c){
+ if(c.open!==360||c.close!==1080||c.weeks!==4)throw Error("Pilotversionen stöder 06–18 och fyra veckor.");
+ if(!Number.isFinite(c.ratio)||c.ratio<1)throw Error("Ogiltigt närvarotal.");
+ const map=dayMap(c),n=Math.max(...map)+1,freq=Array.from({length:n},(_,i)=>map.filter(x=>x===i).length);
+ const templates=Array.from({length:n},()=>[]);
+ for(let d=0;d<c.departments.length;d++){
+  const profiles=candidateProfiles(c,d),people=c.people.filter(p=>p.dept===d);
+  function score(sel){
+   let miss=0,over=0,extra=0;const op=people.map(()=>0),cl=people.map(()=>0);
+   sel.forEach((p,i)=>{miss+=p.shortage*freq[i];over+=p.surplus*freq[i];extra+=p.extra*freq[i];p.op.forEach((v,j)=>{op[j]+=v*freq[i];cl[j]+=p.cl[j]*freq[i];});});
+   const weight=people.reduce((s,p)=>s+p.fte/100,0);
+   const fair=(a)=>{const total=a.reduce((s,x)=>s+x,0);return a.reduce((s,x,i)=>s+(x-total*people[i].fte/100/weight)**2,0);};
+   return miss*1000000+extra*1000+(c.fair?(fair(op)+fair(cl))*10:0)+over;
+  }
+  let best=null,bs=Infinity;
+  for(let restart=0;restart<4;restart++){
+   const sel=Array.from({length:n},(_,i)=>profiles[(i*17+restart*31)%profiles.length]);
+   for(let round=0;round<4;round++){let changed=false;for(let i=0;i<n;i++){let b=sel[i],s=score(sel);for(const p of profiles){sel[i]=p;const q=score(sel);if(q<s){s=q;b=p;changed=true;}}sel[i]=b;}if(!changed)break;}
+   const q=score(sel);if(q<bs){bs=q;best=sel.slice();}
+  }
+  best.forEach((p,i)=>templates[i].push(...p.row));
+ }
+ return map.map((i,d)=>({day:d,shifts:templates[i].map(s=>({...s}))}));
+}
+
+function validate(c,days){
+ const errors=[],warnings=[],coverage=[],stats=c.people.map(p=>({id:p.id,name:p.name,dept:p.dept,fte:p.fte,open:0,close:0,minutes:0,minRest:Infinity,minWeekRest:Infinity}));
+ const add=(code,message)=>errors.push({code,message});
+ if(days.length!==c.weeks*5)add("DAYS","Fel antal dagar");
+ const dayDate=d=>Math.floor(d/5)*7+d%5;
+ const byId=new Map(c.people.map(p=>[p.id,p]));
+ const knownDays=new Set();
+ for(const day of days){if(!Number.isInteger(day.day)||day.day<0||day.day>=c.weeks*5||knownDays.has(day.day)){add("DAY_INDEX","Ogiltigt eller upprepat dagindex");continue;}knownDays.add(day.day);
+ const seen=new Set();
+ for(const s of day.shifts){const p=byId.get(s.id);if(!p){add("UNKNOWN",`Okänd person ${s.id}`);continue;}if(seen.has(s.id))add("DOUBLE",`${s.id} dag ${day.day+1}: dubbelpass`);seen.add(s.id);
+ if(!Number.isInteger(s.dept)||s.dept<0||s.dept>=c.departments.length)add("DEPT",`${s.id}: ogiltig avdelning`);
+ if(c.home&&s.dept!==p.dept)add("HOME",`${s.id}: fel avdelning`);
+ if(![s.start,s.end].every(v=>Number.isFinite(v)&&v%30===0)||s.start<c.open||s.end>c.close||s.end<=s.start)add("TIME",`${s.id}: ogiltig passtid`);
+ const has=s.breakStart!==null||s.breakEnd!==null;
+ const validBreak=has&&Number.isFinite(s.breakStart)&&Number.isFinite(s.breakEnd)&&s.breakStart%30===0&&s.breakEnd%30===0&&s.breakStart>s.start&&s.breakEnd<s.end&&s.breakEnd-s.breakStart>=30;
+ if(has&&!validBreak)add("BREAK",`${s.id}: ogiltig rast`);
+ if(validBreak?(s.breakStart-s.start>300||s.end-s.breakEnd>300):s.end-s.start>300)add("BREAK",`${s.id}: mer än fem timmar utan rast`);
+ }
+ for(let d=0;d<c.departments.length;d++)for(let t=c.open;t<c.close;t+=30){const n=day.shifts.filter(s=>s.dept===d&&active(s,t)).length,need=demand(c,d,(t-c.open)/30);coverage.push({day:day.day,dept:d,time:t,planned:n,need});if(n<need)add("COVERAGE",`Dag ${day.day+1}, ${c.departments[d].name}, ${t}: ${n}/${need}`);}
+ }
+ for(const p of c.people){const st=stats.find(s=>s.id===p.id);const shifts=days.flatMap(day=>day.shifts.filter(s=>s.id===p.id).map(s=>({...s,day:day.day,absoluteStart:dayDate(day.day)*1440+s.start,absoluteEnd:dayDate(day.day)*1440+s.end}))).sort((a,b)=>a.absoluteStart-b.absoluteStart);
+ for(const s of shifts){st.minutes+=s.end-s.start-(s.breakStart===null?0:s.breakEnd-s.breakStart);st.open+=Number(s.start===c.open);st.close+=Number(s.end===c.close);}
+ const expected=c.fullWeek*c.weeks*p.fte/100;if(st.minutes!==expected)add("HOURS",`${p.id}: ${st.minutes}/${expected} minuter`);
+ if(shifts.length){for(let i=0;i<shifts.length;i++){const a=shifts[i],b=shifts[(i+1)%shifts.length],gap=b.absoluteStart+(i===shifts.length-1?c.weeks*7*1440:0)-a.absoluteEnd;st.minRest=Math.min(st.minRest,gap);if(gap<c.rest)add("REST",`${p.id}: vila ${gap} min`);}}
+ for(let w=0;w<c.weeks;w++){const lo=w*7*1440,hi=lo+7*1440;const x=shifts.filter(s=>s.absoluteStart<hi&&s.absoluteEnd>lo);let last=lo,best=0;for(const s of x){best=Math.max(best,Math.max(0,s.absoluteStart-last));last=Math.max(last,s.absoluteEnd);}best=Math.max(best,hi-last);st.minWeekRest=Math.min(st.minWeekRest,best);if(best<c.weeklyRest)add("WEEK_REST",`${p.id}, vecka ${w+1}: veckovila ${best} min`);}
+ }
+ if(c.rolling)for(let w=0;w<c.weeks;w++){const fri=days.find(d=>d.day===w*5+4),src=days.find(d=>d.day===w*5+w%4);const sig=d=>JSON.stringify(d?.shifts.slice().sort((a,b)=>a.id.localeCompare(b.id)));if(!fri||!src||sig(fri)!==sig(src))add("FRIDAY",`Vecka ${w+1}: fredag avviker från rotationsdagen`);}
+ for(let d=0;d<c.departments.length;d++){const a=stats.filter(s=>s.dept===d);for(const k of ["open","close"]){const v=a.map(s=>s[k]);if(Math.max(...v)-Math.min(...v)>5)warnings.push(`${c.departments[d].name}: spridning ${Math.max(...v)-Math.min(...v)} i ${k==="open"?"öppningar":"stängningar"}.`);}}
+ return {errors,warnings,coverage,stats};
+}
+let config=defaults(),schedule=[],report=null;
+const el=id=>document.getElementById(id), time=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"), dayName=d=>["Mån","Tis","Ons","Tor","Fre"][d%5], dayLabel=d=>"V"+(Math.floor(d/5)+1)+" "+dayName(d), hours=m=>(m/60).toLocaleString("sv-SE",{maximumFractionDigits:2});
+el("dept").innerHTML='<option value="all">Alla</option>'+config.departments.map((d,i)=>'<option value="'+i+'">'+d.name+'</option>').join("");
+el("day").innerHTML=Array.from({length:20},(_,i)=>'<option value="'+i+'">'+dayLabel(i)+'</option>').join("");
+el("week").value="0";
+function render(){
+ const k=[["Medarbetare",config.people.length],["Arbetstid",hours(report.stats.reduce((s,p)=>s+p.minutes,0))+" h"],["Regelavvikelser",report.errors.length],["Underbemanning",hours(report.coverage.reduce((s,x)=>s+Math.max(0,x.need-x.planned)*30,0))+" h"],["Minsta dygnsvila",hours(Math.min(...report.stats.map(p=>p.minRest)))+" h"],["Minsta veckovila",hours(Math.min(...report.stats.map(p=>p.minWeekRest)))+" h"]];
+ el("kpis").innerHTML=k.map(x=>'<div class="kpi"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join("");
+ el("warnings").textContent=report.warnings.join(" • ")||"Inga fördelningsvarningar enligt pilotens tröskel. Granska individtabellen.";
+ const ds=schedule.filter(d=>el("week").value==="all"||Math.floor(d.day/5)===Number(el("week").value));
+ const departments=config.departments.map((d,i)=>i).filter(d=>el("dept").value==="all"||d===Number(el("dept").value));
+ let table='<table><thead><tr><th>Medarbetare</th><th>Tjänst</th>'+ds.map(d=>'<th>'+dayLabel(d.day)+'</th>').join("")+'</tr></thead><tbody>';
+ for(const d of departments){table+='<tr class="group"><td colspan="'+(ds.length+2)+'">'+config.departments[d].name+'</td></tr>';for(const p of config.people.filter(p=>p.dept===d)){table+='<tr><td>'+p.name+'<small>'+p.role+'</small></td><td>'+p.fte+'%</td>'+ds.map(day=>{const s=day.shifts.find(s=>s.id===p.id);return s?'<td class="'+(s.start===config.open?"open":s.end===config.close?"close":"mid")+'">'+time(s.start)+'–'+time(s.end)+(s.breakStart!==null?'<small>Rast '+time(s.breakStart)+'–'+time(s.breakEnd)+'</small>':"")+'</td>':'<td>Ledig</td>';}).join("")+'</tr>';}}
+ el("schedule").innerHTML=table+"</tbody></table>";
+ const slots=Array.from({length:24},(_,i)=>config.open+i*30),dd=Number(el("day").value);
+ el("heat").innerHTML='<table><tr><th>Avdelning</th>'+slots.map(t=>'<th>'+time(t)+'</th>').join("")+'</tr>'+departments.map(d=>'<tr><td>'+config.departments[d].name+'</td>'+slots.map(t=>{const x=report.coverage.find(x=>x.day===dd&&x.dept===d&&x.time===t);return '<td class="'+(x.planned<x.need?"short":x.planned===x.need?"exact":"over")+'">'+x.planned+'/'+x.need+'</td>';}).join("")+'</tr>').join("")+'</table>';
+ el("errors").innerHTML=report.errors.length?'<p class="err">'+report.errors.length+' avvikelser. Inte godkänt.</p><ul>'+report.errors.slice(0,100).map(e=>'<li>'+e.code+' · '+e.message+'</li>').join("")+'</ul>':'<p class="ok">Inga avvikelser i de modellerade reglerna. Detta är inte en fullständig avtalskontroll.</p>';
+ el("stats").innerHTML='<table><tr><th>Medarbetare</th><th>Avdelning</th><th>Grad</th><th>Timmar</th><th>Öppningar</th><th>Stängningar</th><th>Dygnsvila min</th><th>Veckovila min</th></tr>'+report.stats.filter(s=>departments.includes(s.dept)).map(s=>'<tr><td>'+s.name+'</td><td>'+config.departments[s.dept].name+'</td><td>'+s.fte+'%</td><td>'+hours(s.minutes)+'</td><td>'+s.open+'</td><td>'+s.close+'</td><td>'+hours(s.minRest)+' h</td><td>'+hours(s.minWeekRest)+' h</td></tr>').join("")+'</table>';
+}
+function run(){el("generate").disabled=true;el("csv").disabled=true;el("message").textContent="Beräknar…";setTimeout(()=>{try{const next={...defaults(),rolling:el("rolling").checked,fair:el("fair").checked,attendance:el("attendance").checked,ratio:Number(el("ratio").value)};const s=generate(next),r=validate(next,s);config=next;schedule=s;report=r;render();el("message").textContent=r.errors.length?"Testförslag med avvikelser – granska nedan.":"Testförslag klart – inga modellerade regelavvikelser.";el("csv").disabled=false;}catch(e){el("message").textContent="Kunde inte generera: "+e.message;}finally{el("generate").disabled=false;}},20);}
+for(const id of ["week","dept","day"])el(id).addEventListener("change",()=>{if(report)render();});
+el("generate").addEventListener("click",run);
+el("csv").addEventListener("click",()=>{if(!report)return;const rows=[["Person","Avdelning","Vecka","Dag","Start","Slut","Rast start","Rast slut","Minuter"]];for(const d of schedule)for(const s of d.shifts)rows.push([s.id,config.departments[s.dept].name,Math.floor(d.day/5)+1,dayName(d.day),time(s.start),time(s.end),s.breakStart===null?"":time(s.breakStart),s.breakEnd===null?"":time(s.breakEnd),s.end-s.start-(s.breakStart===null?0:s.breakEnd-s.breakStart)]);const blob=new Blob(["\ufeff"+rows.map(r=>r.join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="dodex-forskola-test.csv";a.click();URL.revokeObjectURL(url);});
+run();
+</script></body></html>
