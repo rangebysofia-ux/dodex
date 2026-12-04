@@ -849,11 +849,24 @@ class AssistentIn(BaseModel):
 
 @app.get("/api/assistent/status", dependencies=[Depends(inloggad)])
 def assistent_status():
+    from schemawebb import ai_core
+    if ai_core.provider() != "anthropic":
+        return {"tillganglig": ai_core.available()}
     return {"tillganglig": bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))}
 
 
 @app.post("/api/assistent", dependencies=[Depends(inloggad)])
 def assistent(a: AssistentIn):
+    from schemawebb import ai_core
+    if ai_core.provider() != "anthropic":
+        if not ai_core.available():
+            raise HTTPException(503, "Vald AI-leverantör är inte konfigurerad.")
+        try:
+            return ai_core.run_openai(a.system, a.messages, a.tools)
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(502, "AI-underlaget eller modellsvaret kunde inte behandlas.")
+        except (OSError, TimeoutError):
+            raise HTTPException(502, "AI-leverantören kunde inte nås eller svarade med fel.")
     if not assistent_status()["tillganglig"]:
         raise HTTPException(503, "Assistenten behöver en API-nyckel från Anthropic. Se docs/assistent.md.")
     import anthropic
