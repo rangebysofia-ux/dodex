@@ -1,0 +1,17 @@
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
+const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+const script=html.split("<script>")[1].split("</script>")[0];
+const motor=script.split("let config=defaults()")[0];
+const ctx=vm.createContext({});
+vm.runInContext(motor+"\nthis.api={defaults,generate,validate};",ctx);
+const {defaults,generate,validate}=ctx.api;
+const c=defaults(),days=generate(c),r=validate(c,days);
+assert.equal(c.people.length,27);assert.equal(c.departments.length,7);assert.equal(days.length,20);
+assert.equal(r.coverage.length,3360);assert.equal(r.errors.length,0);
+assert.equal(r.stats.reduce((s,p)=>s+p.minutes,0)/60,3960);
+const bad=JSON.parse(JSON.stringify(days));bad[0].shifts[0].end=bad[0].shifts[0].start+30;
+const errors=validate(c,bad).errors;
+assert(errors.some(e=>e.code==="HOURS"));assert(errors.some(e=>e.code==="COVERAGE"));
+const high={...c,ratio:1};assert(validate(high,days).errors.some(e=>e.code==="COVERAGE"));
+const wrong=JSON.parse(JSON.stringify(days));wrong[0].shifts[0].dept=1;assert(validate(c,wrong).errors.some(e=>e.code==="HOME"));
+console.log("Standardfall, förkortat pass, höjt behov och fel avdelning: OK");
