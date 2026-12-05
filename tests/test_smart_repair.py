@@ -10,8 +10,8 @@ def data():
     def worker(pid, absent=()):
         return {"id": pid, "tillganglig": [horizon], "franvaro": list(absent),
                 "max_arbetsminuter": 2400,
-                "vilofonster": [{"start": i*1440, "slut": (i+1)*1440, "minuter": 660}
-                                for i in range(days)] +
+                "vilofonster": [{"start": i*1440+900, "slut": (i+1)*1440+900, "minuter": 660}
+                                for i in range(days-1)] +
                                [{"start": 0, "slut": days*1440, "minuter": 2160}]}
     def shift(sid, day, old, candidates, locked=False):
         return {"id": sid, "start": day*1440+420, "slut": day*1440+900,
