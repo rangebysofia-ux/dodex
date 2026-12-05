@@ -16,6 +16,7 @@ Miljövariabler:
     SCHEMA_ASSISTENT_MODELL  Claude-modell för assistenten (standard claude-opus-5-5).
 """
 import base64
+from collections import defaultdict
 import copy
 import hashlib
 import hmac
@@ -26,7 +27,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -35,6 +36,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from schemamotor import explain, export, validate
+from schemamotor import omplanering
 from schemamotor import analys as analysmotor
 from schemamotor.balans import balans as rakna_balans
 from schemamotor.build import IndataFel, forbered, los
@@ -53,6 +55,7 @@ MAX_TID = float(os.environ.get("SCHEMA_MAX_TID", 60))
 
 # En lösning i taget, så att lösaren får alla kärnor. Skapas när appen startar.
 korare = None
+omplanerare = None  # Smart Repair i en egen kö, så att en lång schemaläggning inte blockerar omplaneringen
 
 
 # ---------------------------------------------------------------- inloggning
@@ -228,8 +231,11 @@ async def livstid(app):
     db.anslut()
     grund.vid_start()  # förskolorna som grund, en gång (schemawebb/grund.py)
     korare = ThreadPoolExecutor(max_workers=1, thread_name_prefix="losare")
+    global omplanerare
+    omplanerare = ThreadPoolExecutor(max_workers=1, thread_name_prefix="omplanering")
     yield
     korare.shutdown(wait=False, cancel_futures=True)
+    omplanerare.shutdown(wait=False, cancel_futures=True)
 
 
 app = FastAPI(title="Schemasystem", lifespan=livstid, docs_url=None, redoc_url=None)
@@ -294,7 +300,8 @@ def lista_anvandare(request: Request):
     s = inloggad(request)
     if db.antal_anvandare() and s["roll"] != "chef":
         raise HTTPException(403, "Bara en chef kan se kontona.")
-    return db.anvandare_lista()
+    # enhetsavgränsning per konto (tom lista = alla enheter; gäller Smart Repair)
+    return [{**u, "enheter": db.anvandarens_enheter(u["namn"])} for u in db.anvandare_lista()]
 
 
 @app.post("/api/anvandare", status_code=201)
@@ -352,9 +359,34 @@ class EnhetIn(BaseModel):
     farg: Optional[str] = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")  # enhetens egen färg, annars verksamhetens
 
 
+def _tillatna_enheter(session):
+    if session["roll"] == "chef" or not session["anvandare"]:
+        return []
+    return db.anvandarens_enheter(session["anvandare"])
+
+
+def _behorig(request: Request, eid: int):
+    s = inloggad(request)
+    tillatna = _tillatna_enheter(s)
+    if tillatna and eid not in tillatna:
+        raise HTTPException(403, "Ditt konto har inte behörighet till den här enheten.")
+    if not db.enhet(eid):
+        raise HTTPException(404, "Enheten finns inte.")
+    return s
+
+
+def _behorig_korning(request: Request, kid: int):
+    inloggad(request)
+    enhet_id = db.korningens_enhet(kid)
+    if enhet_id is None:
+        raise HTTPException(404, "Körningen finns inte.")
+    return _behorig(request, enhet_id)
+
+
 @app.get("/api/enheter", dependencies=[Depends(inloggad)])
-def lista_enheter():
-    return db.enheter()
+def lista_enheter(request: Request):
+    tillatna = _tillatna_enheter(inloggad(request))
+    return [e for e in db.enheter() if not tillatna or e["id"] in tillatna]
 
 
 @app.post("/api/enheter", dependencies=[Depends(inloggad)], status_code=201)
@@ -362,7 +394,7 @@ def ny_enhet(e: EnhetIn):
     return {"id": db.skapa_enhet(e.namn.strip() or "Ny enhet", e.indata, e.org, e.farg)}
 
 
-@app.get("/api/enheter/{eid}", dependencies=[Depends(inloggad)])
+@app.get("/api/enheter/{eid}", dependencies=[Depends(_behorig)])
 def hamta_enhet(eid: int):
     e = db.enhet(eid)
     if not e:
@@ -375,7 +407,7 @@ def hamta_enhet(eid: int):
     return e
 
 
-@app.put("/api/enheter/{eid}", dependencies=[Depends(inloggad)])
+@app.put("/api/enheter/{eid}", dependencies=[Depends(_behorig)])
 def spara_enhet(eid: int, e: EnhetIn):
     if not db.spara_enhet(eid, e.namn.strip() or "Namnlös enhet", e.indata, *(() if "org" not in e.model_fields_set else (e.org,))):
         raise HTTPException(404, "Enheten finns inte.")
@@ -485,7 +517,7 @@ class FlyttaIn(BaseModel):
     org: Optional[str] = None
 
 
-@app.post("/api/enheter/{eid}/flytta", dependencies=[Depends(inloggad)])
+@app.post("/api/enheter/{eid}/flytta", dependencies=[Depends(_behorig)])
 def flytta_enhet(eid: int, f: FlyttaIn):
     if not db.flytta_enhet(eid, f.org):
         raise HTTPException(404, "Enheten finns inte.")
@@ -496,14 +528,14 @@ class FargIn(BaseModel):
     farg: Optional[str] = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")  # None = verksamhetens färg
 
 
-@app.post("/api/enheter/{eid}/farg", dependencies=[Depends(inloggad)])
+@app.post("/api/enheter/{eid}/farg", dependencies=[Depends(_behorig)])
 def farga_enhet(eid: int, f: FargIn):
     if not db.farga_enhet(eid, f.farg):
         raise HTTPException(404, "Enheten finns inte.")
     return {"ok": True}
 
 
-@app.delete("/api/enheter/{eid}", dependencies=[Depends(inloggad)])
+@app.delete("/api/enheter/{eid}", dependencies=[Depends(_behorig)])
 def radera_enhet(eid: int):
     if not db.ta_bort_enhet(eid):
         raise HTTPException(404, "Enheten finns inte.")
@@ -545,7 +577,7 @@ class KorningIn(BaseModel):
 PROFILNAMN = {"medarbetare": "Medarbetarstyrt", "verksamhet": "Verksamhetsstyrt", "ekonomi": "Ekonomistyrt"}
 
 
-@app.post("/api/enheter/{eid}/korningar", dependencies=[Depends(inloggad)], status_code=202)
+@app.post("/api/enheter/{eid}/korningar", dependencies=[Depends(_behorig)], status_code=202)
 def ny_korning(eid: int, k: KorningIn):
     e = db.enhet(eid)
     if not e:
@@ -567,12 +599,12 @@ def ny_korning(eid: int, k: KorningIn):
     return {"id": kid}
 
 
-@app.get("/api/enheter/{eid}/korningar", dependencies=[Depends(inloggad)])
+@app.get("/api/enheter/{eid}/korningar", dependencies=[Depends(_behorig)])
 def lista_korningar(eid: int):
     return db.korningar(eid)
 
 
-@app.get("/api/korningar/{kid}", dependencies=[Depends(inloggad)])
+@app.get("/api/korningar/{kid}", dependencies=[Depends(_behorig_korning)])
 def hamta_korning(kid: int):
     k = db.korning(kid)
     if not k:
@@ -581,7 +613,7 @@ def hamta_korning(kid: int):
     return k
 
 
-@app.delete("/api/korningar/{kid}", dependencies=[Depends(inloggad)])
+@app.delete("/api/korningar/{kid}", dependencies=[Depends(_behorig_korning)])
 def radera_korning(kid: int):
     if db.aktivering_for(kid):
         raise HTTPException(409, "Ett godkänt schema är låst och kan inte tas bort.")
@@ -600,7 +632,7 @@ class AktiveraIn(BaseModel):
 def aktivera_korning(kid: int, a: AktiveraIn, request: Request):
     """Ett schema godkänns och aktiveras från en måndag och låses (docs/godkant-schema.md). Alla inloggade får
     godkänna, om inte SCHEMA_GODKANNARE=chef."""
-    s = inloggad(request)
+    s = _behorig_korning(request, kid)
     if not _far_godkanna(s):
         raise HTTPException(403, "Bara en chef kan godkänna scheman här. Logga in med ett chefskonto.")
     k = db.korning(kid)
@@ -620,7 +652,7 @@ def aktivera_korning(kid: int, a: AktiveraIn, request: Request):
     return db.aktivering_for(kid)
 
 
-@app.get("/api/enheter/{eid}/aktiveringar", dependencies=[Depends(inloggad)])
+@app.get("/api/enheter/{eid}/aktiveringar", dependencies=[Depends(_behorig)])
 def lista_aktiveringar(eid: int):
     return db.aktiveringar(eid)
 
@@ -639,7 +671,7 @@ def _klar(kid):
     return k
 
 
-@app.post("/api/enheter/{eid}/manuell", dependencies=[Depends(inloggad)], status_code=201)
+@app.post("/api/enheter/{eid}/manuell", dependencies=[Depends(_behorig)], status_code=201)
 def manuell_korning(eid: int):
     """Ett tomt schema som användaren lägger själv. Passen räknas om och granskas när de läggs till."""
     e = db.enhet(eid)
@@ -667,7 +699,7 @@ class ImporteradKorningIn(BaseModel):
     forvantade_vakanser: Optional[float] = None
 
 
-@app.post("/api/enheter/{eid}/importerad-korning", dependencies=[Depends(inloggad)], status_code=201)
+@app.post("/api/enheter/{eid}/importerad-korning", dependencies=[Depends(_behorig)], status_code=201)
 def importerad_korning(eid: int, k: ImporteradKorningIn):
     """Ett schema från en enhetsfil (docs/enhetsfil.md). Det granskas om här; filens egen granskning används inte."""
     if not db.enhet(eid):
@@ -690,7 +722,7 @@ class JusteraIn(BaseModel):
     spara: bool = False
 
 
-@app.post("/api/korningar/{kid}/justera", dependencies=[Depends(inloggad)])
+@app.post("/api/korningar/{kid}/justera", dependencies=[Depends(_behorig_korning)])
 def justera_korning(kid: int, j: JusteraIn):
     """Räkna om ett handjusterat schema. Med spara=true blir det en ny körning; den gamla finns kvar."""
     k = db.korning(kid)
@@ -710,7 +742,7 @@ def justera_korning(kid: int, j: JusteraIn):
     return {"id": ny}
 
 
-@app.get("/api/korningar/{kid}/excel", dependencies=[Depends(inloggad)])
+@app.get("/api/korningar/{kid}/excel", dependencies=[Depends(_behorig_korning)])
 def excel(kid: int):
     k = _klar(kid)
     return Response(export.excel(k["resultat"], k.get("granskning"), k.get("indata")),
@@ -718,7 +750,7 @@ def excel(kid: int):
                     headers={"Content-Disposition": f'attachment; filename="{_filnamn(k, "xlsx")}"'})
 
 
-@app.get("/api/korningar/{kid}/pdf", dependencies=[Depends(inloggad)])
+@app.get("/api/korningar/{kid}/pdf", dependencies=[Depends(_behorig_korning)])
 def pdf(kid: int):
     k = _klar(kid)
     return Response(export.pdf(k["resultat"], k.get("granskning"), k.get("indata")), media_type="application/pdf",
@@ -778,7 +810,7 @@ def _kor_scenario(aid: str, i: int, tid_s: float):
         a["ordning"] = analysmotor.rangordna(a["scenarier"])
 
 
-@app.post("/api/enheter/{eid}/analys", dependencies=[Depends(inloggad)], status_code=202)
+@app.post("/api/enheter/{eid}/analys", dependencies=[Depends(_behorig)], status_code=202)
 def ny_analys(eid: int, inn: AnalysIn):
     e = db.enhet(eid)
     if not e:
@@ -809,10 +841,11 @@ def ny_analys(eid: int, inn: AnalysIn):
 
 
 @app.get("/api/analys/{aid}", dependencies=[Depends(inloggad)])
-def hamta_analys(aid: str):
+def hamta_analys(aid: str, request: Request):
     a = ANALYSER.get(aid)
     if not a:
         raise HTTPException(404, "Analysen finns inte längre. Gör en ny.")
+    _behorig(request, a["enhet_id"])
     return a
 
 
@@ -821,11 +854,12 @@ class AnvandIn(BaseModel):
 
 
 @app.post("/api/analys/{aid}/anvand", dependencies=[Depends(inloggad)], status_code=201)
-def anvand_forslag(aid: str, inn: AnvandIn):
+def anvand_forslag(aid: str, inn: AnvandIn, request: Request):
     """Spara ett förslag som en ny enhet, med det lagda schemat som första körning."""
     a = ANALYSER.get(aid)
     if not a or not 0 <= inn.index < len(a["scenarier"]):
         raise HTTPException(404, "Förslaget finns inte längre.")
+    _behorig(request, a["enhet_id"])
     s, e = a["scenarier"][inn.index], db.enhet(a["enhet_id"])
     namn = f"{e['namn'] if e else 'Enhet'} – {s['namn']}"
     indata = copy.deepcopy(s["indata"])
@@ -885,6 +919,376 @@ def assistent(a: AssistentIn):
         raise HTTPException(502, "Kunde inte nå Claude. Kontrollera internetanslutningen.")
     return {"content": [b.model_dump(mode="json", exclude_none=True) for b in svar.content],
             "stop_reason": svar.stop_reason}
+
+
+# ---------------------------------------------------------------- Smart Repair (docs/smart-repair.md)
+# Datumlagd omplanering från ett aktiverat grundschema. Grundschemat ändras aldrig; ett godkänt förslag sparas
+# som faktisk planering i tabellen omplaneringar. Varje steg loggas i revisionsloggen.
+
+class FranvaroIn(BaseModel):
+    person: Optional[str] = Field(default=None, max_length=40)
+    pass_id: Optional[str] = Field(default=None, max_length=120)
+    fran: Optional[date] = None
+    till: Optional[date] = None
+    orsak: str = Field(default="sjuk", max_length=20)
+
+
+class VakansIn(BaseModel):
+    pass_id: Optional[str] = Field(default=None, max_length=120)
+    person: Optional[str] = Field(default=None, max_length=40)
+
+
+class BehovIn(BaseModel):
+    datum: date
+    dygnsdel: Literal["morgon", "kvall", "natt"]
+    andring: int = Field(ge=-20, le=20)
+    kompetens: Optional[str] = Field(default=None, max_length=40)
+    start: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    slut: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+
+
+class LasIn(BaseModel):
+    pass_: list[str] = Field(default_factory=list, alias="pass", max_length=2000)
+    dagar: list[date] = Field(default_factory=list, max_length=60)
+    personer: list[str] = Field(default_factory=list, max_length=500)
+
+
+class HandelserIn(BaseModel):
+    franvaro: list[FranvaroIn] = Field(default_factory=list, max_length=500)
+    vakanser: list[VakansIn] = Field(default_factory=list, max_length=500)
+    behov: list[BehovIn] = Field(default_factory=list, max_length=500)
+    las: LasIn = Field(default_factory=LasIn)
+
+
+class VikarieIn(BaseModel):
+    id: str = Field(min_length=1, max_length=20, pattern=r"^[A-Za-z0-9_-]+$")
+    dygnsdelar: list[Literal["morgon", "kvall", "natt"]] = Field(default_factory=lambda: ["morgon", "kvall"])
+    kompetenser: list[str] = Field(default_factory=list)
+    max_pass: int = Field(default=5, ge=1, le=10)
+    timkostnad_kr: Optional[float] = Field(default=None, gt=0, le=10000)
+
+
+class RepairInst(BaseModel):
+    timkostnad_kr: Optional[float] = Field(default=None, gt=0, le=10000)
+    max_extra_minuter_vecka: Optional[int] = Field(default=None, ge=0, le=1200)
+    max_extra_minuter_period: Optional[int] = Field(default=None, ge=0, le=4800)
+    # längre referensperioder (ATL som standard; kollektivavtal kan avvika)
+    max_extra_minuter_ar: Optional[int] = Field(default=None, ge=0, le=30000)
+    berakningsperiod_manader: Optional[int] = Field(default=None, ge=1, le=12)
+    max_snitt_minuter_vecka: Optional[int] = Field(default=None, ge=600, le=2880)
+    # lokal regel om block minst 2 dagar: användaren kan tillåta enstaka extrapass, och det visas som avvikelse
+    tillat_enstaka_pass: Optional[bool] = None
+    ob: Optional[bool] = None
+    # "akut" (korttidsfrånvaro) eller "period" (omplanering inför en period: ingen mertid/övertid, saldo)
+    lage: Optional[Literal["akut", "period"]] = None
+    saldo_minuter: Optional[int] = Field(default=None, ge=0, le=2400)
+    saldo: Optional[dict[str, int]] = None  # ingående saldo i minuter per id-kod; annars förslag från förra perioden
+    vikarier: list[VikarieIn] = Field(default_factory=list, max_length=30)
+
+
+class RepairIn(BaseModel):
+    fran: date
+    till: date
+    namn: Optional[str] = Field(default=None, max_length=120)
+    handelser: HandelserIn = Field(default_factory=HandelserIn)
+    installningar: RepairInst = Field(default_factory=RepairInst)
+    profiler: list[Literal["stabilitet", "ekonomi", "kontinuitet", "balanserad"]] = Field(
+        default_factory=lambda: ["stabilitet", "ekonomi", "kontinuitet", "balanserad"])
+    vikter: Optional[dict[Literal["andringar", "kostnad", "kontinuitet"], int]] = None
+    tid_per_steg_s: float = Field(default=2.0, ge=0.5, le=20)
+    avvagning: bool = True
+
+
+def _vem(s):
+    return s["anvandare"] or ("gemensamt lösenord" if _kravs() else "lokalt")
+
+
+def _handelser(h: HandelserIn):
+    d = h.model_dump(mode="json", by_alias=True)
+    d["franvaro"] = [{k: v for k, v in f.items() if v is not None} for f in d["franvaro"]]
+    d["vakanser"] = [{k: v for k, v in f.items() if v is not None} for f in d["vakanser"]]
+    d["behov"] = [{k: v for k, v in f.items() if v is not None} for f in d["behov"]]
+    return d
+
+
+def _godkanda_som_kontext(eid, fran, till, utom=None):
+    """Godkända omplaneringar (faktisk planering) som gäller i horisonten, som kontext för en ny."""
+    ut = []
+    for o in db.godkanda_omplaneringar(eid, fran, till):
+        if o["id"] == utom or not o.get("utfall"):
+            continue
+        vald = o.get("vald") or {}
+        plan = omplanering.vald_plan(o["utfall"], vald)
+        if plan is None:
+            continue
+        ut.append({"id": o["id"], "handelser": o["handelser"], "plan": plan, "meta": o["utfall"]["underlag"]["meta"],
+                   "vikarier": (o.get("installningar") or {}).get("vikarier") or []})
+    return ut
+
+
+def _historik(eid, utom=None):
+    """Alla godkända omplaneringar i enheten (faktisk planering), för arbetstid över längre perioder."""
+    ut = []
+    for o in db.godkanda_omplaneringar(eid, "0000-01-01", "9999-12-31"):
+        if o["id"] == utom or not o.get("utfall"):
+            continue
+        plan = omplanering.vald_plan(o["utfall"], o.get("vald") or {})
+        if plan is not None:
+            ut.append({"id": o["id"], "plan": plan, "meta": o["utfall"]["underlag"]["meta"],
+                       "lage": (o.get("installningar") or {}).get("lage") or "akut"})
+    return ut
+
+
+def _saldo_forslag(eid, fran, utom=None):
+    """Utgående saldo per person från den senast godkända periodomplaneringen som slutar före `fran`."""
+    bast = None
+    for o in db.godkanda_omplaneringar(eid, "0000-01-01", "9999-12-31"):
+        if o["id"] == utom or not o.get("utfall") or (o.get("installningar") or {}).get("lage") != "period":
+            continue
+        if o["till"] >= fran.isoformat() or (bast and o["till"] <= bast["till"]):
+            continue
+        bast = o
+    if not bast:
+        return {}
+    r = omplanering.valt_alternativ(bast["utfall"], bast.get("vald") or {})
+    saldo = ((r or {}).get("konsekvenser") or {}).get("saldo") or {}
+    return {pid: x["utgaende"] for pid, x in saldo.items()}
+
+
+def _externa(eid, indata, fran, till, manader):
+    """Pass som enhetens medarbetare har i andra enheter, kopplade med samma anställnings-id (`anstallning`).
+
+    Grundschemat och godkända omplaneringar i de andra enheterna. Ger {person: [pass]} med lokala tider.
+    Bara tider: den andra enhetens namn och övriga uppgifter tas inte med (kontot kanske inte har behörighet dit).
+    """
+    koppling = {str(p["anstallning"]): p["id"] for p in indata.get("personal") or [] if p.get("anstallning")}
+    if not koppling:
+        return {}
+    ut = defaultdict(list)
+    h0, h1, perioder = omplanering.arbetstidsperioder(fran, till, manader)
+    perioder = [(a, b) for typ, a, b in perioder if typ == "berakningsperiod"]
+    start = min([h0 - timedelta(days=1), *(a for a, _ in perioder)])
+    slut = max([h1, *(b for _, b in perioder)])
+    for e in db.enheter():
+        if e["id"] == eid:
+            continue
+        ind = (db.enhet(e["id"]) or {}).get("indata") or {}
+        ihop = {p["id"]: koppling[str(p["anstallning"])] for p in ind.get("personal") or []
+                if p.get("anstallning") and str(p["anstallning"]) in koppling}
+        if not ihop:
+            continue
+        akt = db.aktiveringar(e["id"])
+        if not akt:
+            continue
+        korningar = {a["korning_id"]: db.korning(a["korning_id"]) for a in akt}
+        historik = _historik(e["id"])
+        fran_dag = start
+        while fran_dag < slut:
+            till_dag = min(slut, fran_dag + timedelta(days=366))
+            for x in omplanering.daterad_plan(akt, korningar, fran_dag, till_dag, historik):
+                if x["person"] in ihop:
+                    ut[ihop[x["person"]]].append({**x, "enhet": "annan enhet"})
+            fran_dag = till_dag
+    return dict(ut)
+
+
+def _underlag(eid, fran, till, handelser, inst):
+    e = db.enhet(eid)
+    akt = db.aktiveringar(eid)
+    if not akt:
+        raise omplanering.Omplaneringsfel("Enheten har inget godkänt och aktiverat grundschema. Godkänn ett schema först.")
+    korningar = {a["korning_id"]: db.korning(a["korning_id"]) for a in akt}
+    fran_k = (fran - timedelta(days=21)).isoformat()
+    till_k = (till + timedelta(days=21)).isoformat()
+    godkanda = _godkanda_som_kontext(eid, fran_k, till_k)
+    if till < fran or (till - fran).days >= omplanering.MAX_DAGAR:
+        # Låt adaptern ge det ordinarie felmeddelandet före utökade datumläsningar.
+        omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst)
+    manader = inst.get("berakningsperiod_manader") or omplanering.STANDARD["berakningsperiod_manader"]
+    u = omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst, godkanda=godkanda,
+                         historik=_historik(eid), externa=_externa(eid, e["indata"], fran, till, manader),
+                         saldo_forslag=_saldo_forslag(eid, fran) if (inst or {}).get("lage") == "period" else None)
+    return u, [g["id"] for g in godkanda]
+
+
+def _omplaneringsbas(o):
+    u, godk = _underlag(o["enhet_id"], date.fromisoformat(o["fran"]), date.fromisoformat(o["till"]),
+                         o["handelser"], o["installningar"])
+    # Även fasta pass från andra enheter och längre arbetstidsperioder ingår i modellen.
+    revision = hashlib.sha256(json.dumps([u, godk], sort_keys=True).encode()).hexdigest()
+    return u, godk, revision
+
+
+@app.get("/api/enheter/{eid}/smart-repair/grundscheman")
+def smart_repair_grundscheman(eid: int, request: Request):
+    _behorig(request, eid)
+    return db.aktiveringar(eid)
+
+
+def _kor_omplanering(oid: int, profiler, tid_s, vikter, avvagning):
+    o = db.omplanering(oid)
+    if o is None:
+        return
+    db.uppdatera_omplanering(oid, status="kör", steg="Bygger underlag")
+    try:
+        with db.omplaneringsunderlag():
+            u, godk, revision = _omplaneringsbas(o)
+        db.uppdatera_omplanering(oid, steg="Optimerar")
+        utfall = omplanering.optimera(u, tuple(profiler), tid_s, vikter, avvagning)
+        utfall["underlag"] = omplanering.vy(u)
+        utfall["bas_godkanda"] = godk
+        utfall["bas_revision"] = revision
+        db.uppdatera_omplanering(oid, status="klar", steg=None, utfall=utfall)
+        db.logga("omplanering_beraknad", enhet_id=o["enhet_id"], objekt=f"omplanering:{oid}",
+                 detaljer={p: {"status": r.get("status"), "vakanser": len(r.get("vakanser") or [])}
+                           for p, r in utfall["alternativ"].items()})
+    except omplanering.Omplaneringsfel as e:
+        db.uppdatera_omplanering(oid, status="fel", steg=None, fel=str(e))
+    except Exception as e:  # visas för användaren
+        db.uppdatera_omplanering(oid, status="fel", steg=None, fel=f"Oväntat fel: {type(e).__name__}: {e}")
+
+
+@app.post("/api/enheter/{eid}/smart-repair/forhandsvisa")
+def smart_repair_forhandsvisa(eid: int, r: RepairIn, request: Request):
+    """Planen efter registrerade störningar, före omplaneringen. Räknar inget med lösaren och sparar inget."""
+    _behorig(request, eid)
+    try:
+        u, godk = _underlag(eid, r.fran, r.till, _handelser(r.handelser), r.installningar.model_dump(mode="json"))
+    except omplanering.Omplaneringsfel as e:
+        return JSONResponse({"fel": [str(e)]}, status_code=422)
+    f = omplanering.fore(u)
+    return {"underlag": omplanering.vy(u), "fore": {"plan": f, "kapacitet": omplanering.kapacitet(u, f),
+                                                      "konsekvenser": omplanering.konsekvenser(u, f, f)},
+            "bas_godkanda": godk}
+
+
+@app.post("/api/enheter/{eid}/smart-repair", status_code=202)
+def smart_repair_ny(eid: int, r: RepairIn, request: Request):
+    s = _behorig(request, eid)
+    h, inst = _handelser(r.handelser), r.installningar.model_dump(mode="json")
+    try:
+        _underlag(eid, r.fran, r.till, h, inst)  # fel i underlaget visas direkt
+    except omplanering.Omplaneringsfel as e:
+        return JSONResponse({"fel": [str(e)]}, status_code=422)
+    namn = (r.namn or "").strip() or f"Omplanering {r.fran.isoformat()}–{r.till.isoformat()}"
+    oid = db.skapa_omplanering(eid, namn, r.fran.isoformat(), r.till.isoformat(), h, inst, _vem(s))
+    db.logga("omplanering_skapad", _vem(s), s["roll"], eid, f"omplanering:{oid}",
+             {"fran": r.fran.isoformat(), "till": r.till.isoformat(), "franvaro": len(h["franvaro"]),
+              "vakanser": len(h["vakanser"]), "behov": len(h["behov"]),
+              "las": {k: len(v) for k, v in h["las"].items()}, "profiler": r.profiler})
+    tid_s = max(0.5, min(MAX_TID, r.tid_per_steg_s))
+    omplanerare.submit(_kor_omplanering, oid, r.profiler, tid_s, r.vikter, r.avvagning)
+    return {"id": oid}
+
+
+@app.get("/api/enheter/{eid}/smart-repair")
+def smart_repair_lista(eid: int, request: Request):
+    _behorig(request, eid)
+    return db.omplaneringar(eid)
+
+
+def _omplanering(oid: int, request: Request):
+    inloggad(request)
+    o = db.omplanering(oid)
+    if not o:
+        raise HTTPException(404, "Omplaneringen finns inte.")
+    s = _behorig(request, o["enhet_id"])
+    return o, s
+
+
+@app.get("/api/smart-repair/{oid}")
+def smart_repair_hamta(oid: int, request: Request):
+    o, _ = _omplanering(oid, request)
+    return o
+
+
+class BeslutIn(BaseModel):
+    beslut: Literal["godkand", "forkastad"]
+    profil: Optional[Literal["stabilitet", "ekonomi", "kontinuitet", "balanserad"]] = None
+    punkt: Optional[int] = Field(default=None, ge=0, le=50)
+    kommentar: Optional[str] = Field(default=None, max_length=500)
+
+
+@app.post("/api/smart-repair/{oid}/beslut")
+def smart_repair_beslut(oid: int, b: BeslutIn, request: Request):
+    """Godkänn ett alternativ som faktisk planering, eller förkasta. Grundschemat ändras inte."""
+    with db.omplaneringsunderlag(skriv=True) as conn:
+        o, s = _omplanering(oid, request)
+        if b.beslut == "godkand" and not _far_godkanna(s):
+            raise HTTPException(403, "Bara en chef kan godkänna här. Logga in med ett chefskonto.")
+        if o["status"] != "klar":
+            raise HTTPException(409, "Omplaneringen är inte färdigberäknad.")
+        if o.get("beslut"):
+            raise HTTPException(409, "Det finns redan ett beslut för omplaneringen.")
+        vald = None
+        if b.beslut == "godkand":
+            vald = {"profil": b.profil, "punkt": b.punkt}
+            if (b.profil is None) == (b.punkt is None):
+                raise HTTPException(422, "Välj antingen en profil eller en punkt på avvägningskurvan.")
+            r = omplanering.valt_alternativ(o["utfall"], vald)
+            if r is None:
+                raise HTTPException(404, "Alternativet finns inte.")
+            if r.get("status") not in ("OPTIMAL", "FEASIBLE", None) or r.get("fel") or r.get("regelkontroll"):
+                raise HTTPException(409, "Alternativet bryter mot en hård regel och kan inte godkännas.")
+            try:
+                _, _, revision = _omplaneringsbas(o)
+            except omplanering.Omplaneringsfel:
+                revision = None
+            if revision is None or revision != o["utfall"].get("bas_revision"):
+                raise HTTPException(409, "Planeringsunderlaget har ändrats eller behöver uppdateras. Gör en ny beräkning.")
+        db.spara_omplaneringsbeslut(conn, oid, o["enhet_id"], b.beslut, vald, _vem(s), s["roll"],
+                                   (b.kommentar or "").strip() or None)
+        return db.omplanering(oid)
+
+
+@app.get("/api/smart-repair/{oid}/excel")
+def smart_repair_excel(oid: int, request: Request, profil: Optional[str] = None, punkt: Optional[int] = None):
+    o, s = _omplanering(oid, request)
+    if o["status"] != "klar":
+        raise HTTPException(409, "Omplaneringen är inte färdigberäknad.")
+    vald = {"profil": profil, "punkt": punkt} if (profil or punkt is not None) else (o.get("vald") or {"profil": "stabilitet"})
+    if omplanering.valt_alternativ(o["utfall"], vald) is None:
+        raise HTTPException(404, "Alternativet finns inte.")
+    db.logga("omplanering_export", _vem(s), s["roll"], o["enhet_id"], f"omplanering:{oid}", {"vald": vald, "format": "xlsx"})
+    namn = "".join(c if c.isalnum() or c in "-_" else "_" for c in o["namn"])
+    return Response(export.smart_repair_excel(o, vald), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{namn}_{oid}.xlsx"'})
+
+
+@app.get("/api/smart-repair/{oid}/holly")
+def smart_repair_holly(oid: int, request: Request):
+    """Strukturerat underlag för Holly (docs/smart-repair.md). Inga namn; förklarar, ändrar inget."""
+    o, _ = _omplanering(oid, request)
+    if o["status"] != "klar":
+        raise HTTPException(409, "Omplaneringen är inte färdigberäknad.")
+    return omplanering.holly_kontext_lagrad(o)
+
+
+@app.get("/api/enheter/{eid}/revisionslogg")
+def revisionslogg(eid: int, request: Request):
+    _behorig(request, eid)
+    return db.revisionslogg(eid)
+
+
+class EnheterIn(BaseModel):
+    enheter: list[int] = Field(default_factory=list, max_length=500)
+
+
+@app.get("/api/anvandare/{namn}/enheter")
+def hamta_kontots_enheter(namn: str, request: Request):
+    chef(request)
+    return {"enheter": db.anvandarens_enheter(namn)}
+
+
+@app.put("/api/anvandare/{namn}/enheter")
+def satt_kontots_enheter(namn: str, e: EnheterIn, request: Request):
+    """Enhetsavgränsning: tom lista betyder alla enheter."""
+    s = chef(request)
+    if not db.anvandare(namn):
+        raise HTTPException(404, "Kontot finns inte.")
+    db.satt_anvandarens_enheter(namn, e.enheter)
+    db.logga("behorighet_andrad", _vem(s), s["roll"], None, f"konto:{namn}", {"enheter": sorted(set(e.enheter))})
+    return {"enheter": db.anvandarens_enheter(namn)}
 
 
 @app.get("/halsa")

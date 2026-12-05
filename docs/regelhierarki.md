@@ -92,6 +92,8 @@ Dessa beslut ligger till grund för skillen. Ändra dem inte utan att fråga anv
 
 41. **Olika sluttider för kvällspassen (ändrar princip 4 när den används).** En enhet får ange fler sluttider för kvällspassen än `kvall_slut`, med hur många av kvällsbehovet som slutar vid varje tid (`starttider.kvall`), till exempel 21:00, 21:30 och 22:00 när avdelningarna slutar olika. Mjukt på samma nivå som behovet. Standard är fast slut. Se `docs/starttider.md`. Beslutat av användaren 2026-11-23.
 
+42. **Omplanering per period, inte övertidsberedskap.** Grundschemat rullar (till exempel 6 veckor). Inför varje period lyfts grunden upp och justeras för kända händelser som semester, utbildning och annan ledighet. Det är Smart Repairs standardläge *Periodomplanering* (`lage: "period"`); korttidsfrånvaro är det andra läget. I periodomplanering finns ingen mertid eller övertid: arbetstiden räknas över hela perioden, och skillnaden mot grunden förs som saldo till nästa period, högst ±11 timmar (`saldo_minuter`, standard 660). Gränsen är användarens uppgift om AB och är inte kontrollerad mot avtalstexten; den kan ändras i inställningarna. Utbildning är arbetstid. Semester räknas som arbetstid med passets tid i grundschemat (semesterkvoten). Ingående saldo föreslås från senaste godkända periodomplanering och kan ändras per person. Se `docs/smart-repair.md`. Beslutat av användaren 2026-12-05.
+
 Öppna frågor, alltså inte beslutade:
 - Ersättning för jour enligt Bilaga J räknas inte än; bilagans text ska kontrolleras mot SKR:s publicering först.
 - Om ett kompetenskrav ska kunna väga lika tungt som behovet, så att ett pass kan lämnas vakant för att få in en kompetens på ett annat (i dag: direkt efter behovet, se beslut 34 och `docs/kompetens.md`).
