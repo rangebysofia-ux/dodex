@@ -415,6 +415,8 @@ td:has(> .pass.jourdel-2) { padding-left: 0 !important; }
 .pass.jourdel-2 .jour-band { flex: 4; align-self: center; height: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--jour-kant, #a98bd6) 35%, var(--jour-bg, #ece2f6)); font-size: 11px; line-height: 1; }
 .pass.jourdel-2 .jour-morgon { flex: 5; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--morgon-bg, #f6eac8); box-shadow: inset 0 0 0 1px var(--morgon-kant, #d5b46a); border-radius: 0 8px 8px 0; color: var(--morgon-text, #5e4710); }
 .pass.jourdel-2 .jour-morgon small { font-size: 10px; letter-spacing: -.02em; }
+/* Smart Repair: delad stil från schemawebb/statisk/stil.css, läggs in av bygg.py */
+__SMARTREPAIR_CSS__
 </style>
 
 <div class="sida" id="sida"><p class="tom">Laddar …</p></div>
@@ -444,6 +446,9 @@ td:has(> .pass.jourdel-2) { padding-left: 0 !important; }
 <script>__KOMPETENS__</script>
 <script>__REGELVERK__</script>
 <script>__ANALYS__</script>
+<script>__OMPLANERING__</script>
+<script>__SMARTREPAIR_LATT__</script>
+<script>__SMARTREPAIR__</script>
 <script type="application/json" id="exempel">__EXEMPEL__</script>
 <script>
 "use strict";
@@ -640,7 +645,7 @@ async function oppna(e, opt = {}) {
   $("#sida").innerHTML = `
     <header class="kort"><div class="rad"><button class="lank" data-g="tillbaka">‹ Enheter</button><span class="dampad liten">${lager.typ === "konto" ? "Sparas automatiskt" : "Sparas i webbläsaren"}</span></div>
       <label for="namn" style="margin-top:6px">${st.org ? ORG.ikon(st.org, e, GUIDE.HUS) : ""}Enhet${st.org && e.org && ORG.finns(st.org, e.org) ? ` <span class="org-etikett" style="--ef:${ORG.enhetsfarg(st.org, e)}">${esc(ORG.sokvag(st.org, e.org))}</span>` : ""}</label><input id="namn" value="${esc(e.namn)}" style="font-weight:600;font-size:18px">
-      <div class="chips" style="margin-top:10px"><button class="primar" data-g="senaste" id="senaste-knapp" hidden>‹ Till schemat</button><button data-g="simulering">Simulering</button><button data-g="kalender">📅 Kalender</button><button data-g="till-aktiviteter">★ Aktiviteter (APT m.m.)</button></div></header>
+      <div class="chips" style="margin-top:10px"><button class="primar" data-g="senaste" id="senaste-knapp" hidden>‹ Till schemat</button><button data-g="simulering">Simulering</button><button data-g="kalender">📅 Kalender</button><button data-g="smart-repair" title="Planera om ett godkänt schema vid frånvaro eller ändrat behov">🛠 Smart Repair</button><button data-g="till-aktiviteter">★ Aktiviteter (APT m.m.)</button></div></header>
     <section class="kort" id="kontroll"></section>
     <section class="kort"><div class="flikar" role="tablist">${[["personal", "Personal"], ["team", "Team"], ["kompetens", "Kompetens"], ["behov", "Behov"], ["onskemal", "Önskemål"], ["aktiviteter", "Aktiviteter"], ["balans", "Bemanningsbalans"], ["regler", "Regler"], ["period", "Period"]].map(([k, t]) =>
       `<button role="tab" data-g="flik" data-f="${k}" aria-selected="${st.flik === k}">${t}</button>`).join("")}</div><div id="flik"></div></section>
@@ -1403,7 +1408,7 @@ function ritaResultat() {
     <div class="banner ${!ok ? "dalig" : res.kpi.vakanta_pass ? "varn" : "ok"}" style="margin-top:10px"><strong>${!ok ? `${brott.length} hårda regler bryts` : res.kpi.vakanta_pass ? `Schema klart, med ${vakText(res.kpi.vakanta_pass)}` : "Schema klart, utan vakanser och avtalsbrott"}</strong>
       <span class="liten">${res.veckor} veckor${res.cykliskt ? ", cykliskt" : ""} · ${Object.keys(res.schema).length} personer${typeof res.sekunder === "number" ? ` · ${sv(res.sekunder)} s` : ""}${typeof k.balans === "number" ? ` · bemanningsbalansen förutsåg ${vakText(k.balans)}` : ""}</span></div>
     ${st.red ? "" : godkannandeRuta(k, brott.length)}
-    ${st.red ? "" : `<div class="atgarder"><button class="atgard huvud" data-g="nytt-schema"><span aria-hidden="true">🤖</span>Lägg nytt schema</button><button class="atgard" data-g="tre-alternativ" title="Medarbetarstyrt, verksamhetsstyrt och ekonomistyrt"><span aria-hidden="true">⚖</span>Tre alternativ</button><button class="atgard" data-g="kalender" title="Godkända scheman vecka för vecka"><span aria-hidden="true">📅</span>Kalender</button></div>
+    ${st.red ? "" : `<div class="atgarder"><button class="atgard huvud" data-g="nytt-schema"><span aria-hidden="true">🤖</span>Lägg nytt schema</button><button class="atgard" data-g="tre-alternativ" title="Medarbetarstyrt, verksamhetsstyrt och ekonomistyrt"><span aria-hidden="true">⚖</span>Tre alternativ</button><button class="atgard" data-g="kalender" title="Godkända scheman vecka för vecka"><span aria-hidden="true">📅</span>Kalender</button><button class="atgard" data-g="smart-repair" title="Planera om ett godkänt schema vid frånvaro eller ändrat behov"><span aria-hidden="true">🛠</span>Smart Repair</button></div>
       <div class="andra-rad"><span>Ändra</span>${[["personal", "Personal"], ["behov", "Behov"], ["onskemal", "Önskemål"], ["aktiviteter", "★ Aktiviteter"], ["regler", "Regler"], ["period", "Period"], ["balans", "Balans"]].map(([f, t]) => `<button data-g="andra-inst" data-f="${f}">${t}</button>`).join("")}</div>`}
     <div class="flikrad" role="group" aria-label="Visa">${F.map(([f, t]) => `<button data-g="rflik" data-f="${f}" aria-pressed="${flik === f}">${t}</button>`).join("")}</div></header>`;
   if (flik === "oversikt") h += ritaOversikt(k, brott);

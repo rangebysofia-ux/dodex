@@ -57,6 +57,8 @@
 - `helggrupp` – `A` (arbetar helgerna i vecka 1, 3, 5 …) eller `B`. Utan värde väljer lösaren, med lika många i varje grupp.
 - `extra_helgpass` – 0–4 (standard 0). Så många extra helgpass får personen ta under schemaperioden: en lördag eller söndag en ledig helg, högst ett pass per helg. Ersätter ett vardagspass, så antal pass och arbetstid är desamma. Undantag från varannan helg, bara per person. Lösaren använder dem bara där de gör schemat bättre. I resultatet får passet `"extra_helg": true`, `kpi.extra_helgpass` är antalet och `personer[id].extra_helg` antalet per person.
 - `tolerans_minuter`, `heltid_minuter_per_vecka`, `dygnsbryt` – valfria per person.
+- `anstallning` – valfritt anställnings-id (bokstäver, siffror, `-` och `_`; en id-kod, inget namn). Samma värde i flera enheter kopplar ihop personen: Smart Repair räknar då passen i de andra enheterna i vila och arbetstid. Påverkar inte schemaläggningen.
+- `timkostnad_kr` – valfri timkostnad för personen, utan OB. Används av Smart Repair för merkostnaden; annars gäller enhetens.
 
 **onskemal**
 - `typ`: `ledig`, `arbetar`, `tidigast_start` (värde "07:30"), `senast_slut` (värde "13:00"), `endast_dygnsdel` (värde "kvall" eller lista).
