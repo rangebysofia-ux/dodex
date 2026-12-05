@@ -135,7 +135,7 @@ const OMPL = (() => {
       const orsak = f.orsak || "annan";
       if (!ORSAKER[orsak]) throw new Fel(`Okänd frånvaroorsak: ${orsak}.`);
       if (f.pass_id) { passFranvaro[f.pass_id] = orsak; continue; }
-      if (!personal[f.person]) throw new Fel(`Frånvaron gäller en okänd medarbetare: ${f.person}.`);
+      if (!personal[f.person] && !vikarier[f.person]) throw new Fel(`Frånvaron gäller en okänd medarbetare: ${f.person}.`);
       const a = dagnr(f.fran), b = dagnr(f.till || f.fran);
       if (b < a) throw new Fel("Frånvarons slutdatum är före startdatum.");
       if (a < start || b > slut) throw new Fel(`Frånvaron för ${f.person} ligger utanför den valda perioden.`);
@@ -148,11 +148,21 @@ const OMPL = (() => {
     }
     const franvaroG = {}, passFranvaroG = {}, override = {}, godkNya = {};
     for (const g of godkanda || []) {
+      const sparraTid = (sid, orsak) => {
+        const m = g.meta?.[sid];
+        if (m?.grund != null) (franvaroG[m.grund] ||= []).push([min(m.start), min(m.slut), orsak]);
+      };
       for (const f of g.handelser?.franvaro || []) {
-        if (f.pass_id) passFranvaroG[f.pass_id] = f.orsak || "annan";
+        if (f.pass_id) {
+          passFranvaroG[f.pass_id] = f.orsak || "annan";
+          sparraTid(f.pass_id, passFranvaroG[f.pass_id]);
+        }
         else if (personal[f.person]) (franvaroG[f.person] ||= []).push([lok(dagnr(f.fran) - h0), lok(dagnr(f.till || f.fran) - h0 + 1), f.orsak || "annan"]);
       }
-      for (const v of g.handelser?.vakanser || []) if (v.pass_id) passFranvaroG[v.pass_id] = "vakans";
+      for (const v of g.handelser?.vakanser || []) if (v.pass_id) {
+        passFranvaroG[v.pass_id] = "vakans";
+        sparraTid(v.pass_id, "vakans");
+      }
       for (const [sid, pid] of Object.entries(g.plan || {})) {
         const gm = g.meta?.[sid]; if (!gm || !gm.i_period) continue;
         if (pid != null && !personal[pid] && !vikarier[pid]) continue;
@@ -163,12 +173,14 @@ const OMPL = (() => {
     }
     const las = h.las || {}, lastaPass = new Set(las.pass || []), lastaDagar = new Set(las.dagar || []), lastaPers = new Set(las.personer || []);
     for (const p of lastaPers) if (!personal[p]) throw new Fel(`Okänd medarbetare att låsa: ${p}.`);
-    const allaId = new Set(dat.map(x => x.id));
+    const iPeriod = ds => ds >= fran && ds <= till;
+    const allaId = new Set(dat.filter(x => iPeriod(x.datum)).map(x => x.id));
+    for (const [sid, m] of Object.entries(godkNya)) if (iPeriod(m.datum)) allaId.add(sid);
+    for (const sid of lastaPass) if (!allaId.has(sid)) throw new Fel(`Okänt pass att låsa: ${sid}.`);
     for (const p of Object.keys(passFranvaro)) if (!allaId.has(p)) throw new Fel(`Okänt pass: ${p}.`);
 
     // platser
     const meta = {}, slots = [], planerat = {}, passSparr = {}, veckoOrd = {}, planeratDag = {}, perDagDel = {};
-    const iPeriod = ds => ds >= fran && ds <= till;
     for (const p of dat) {
       const a = min(p.start), b = min(p.slut); if (a < 0 || b > H) continue;
       const del = p.dygnsdel, dst = sommartid(p.start, p.slut), netto = Math.max(0, grundNetto(p.pass) + dst);
@@ -178,14 +190,14 @@ const OMPL = (() => {
       planerat[person] = (planerat[person] || 0) + netto;
       const vk = person + "|" + Math.floor((dagnr(p.datum) - h0) / 7); veckoOrd[vk] = (veckoOrd[vk] || 0) + netto;
       planeratDag[person + "|" + p.datum] = (planeratDag[person + "|" + p.datum] || 0) + netto;
-      if (passFranvaro[p.id] || (passFranvaroG[p.id] && !(p.id in override))) (passSparr[person] ||= []).push([a, b]);
       const faktisk = p.id in override;
       if (faktisk) person = override[p.id];
       let orsak = passFranvaro[p.id] || null;
+      if (person != null && (orsak || (passFranvaroG[p.id] && !faktisk))) (passSparr[person] ||= []).push([a, b]);
       if (person != null) {
         if (!orsak && vakantTjanst.has(person) && ip) orsak = "vakant_tjanst";
-        if (!orsak) orsak = (franvaro[person] || []).find(([x, y]) => x <= a && a < y)?.[2] || null;
-        if (!orsak && !faktisk) orsak = passFranvaroG[p.id] || (franvaroG[person] || []).find(([x, y]) => x <= a && a < y)?.[2] || null;
+        if (!orsak) orsak = (franvaro[person] || []).find(([x, y]) => overlapp(a, b, x, y))?.[2] || null;
+        if (!orsak && !faktisk) orsak = passFranvaroG[p.id] || (franvaroG[person] || []).find(([x, y]) => overlapp(a, b, x, y))?.[2] || null;
       }
       if (!ip && orsak) continue;
       const jour = del === "jour" || p.pass.jourdel;
@@ -201,11 +213,12 @@ const OMPL = (() => {
     for (const [sid, gm] of Object.entries(godkNya)) {
       const a = min(gm.start), b = min(gm.slut); if (a < 0 || b > H) continue;
       const person = override[sid], ip = iPeriod(gm.datum);
+      if (person != null && passFranvaro[sid]) (passSparr[person] ||= []).push([a, b]);
       if (!ip && person == null) continue;
       let orsak = null;
-      if (person != null) orsak = passFranvaro[sid] || (franvaro[person] || []).find(([x, y]) => x <= a && a < y)?.[2] || (vakantTjanst.has(person) && ip ? "vakant_tjanst" : null);
+      if (person != null) orsak = passFranvaro[sid] || (franvaro[person] || []).find(([x, y]) => overlapp(a, b, x, y))?.[2] || (vakantTjanst.has(person) && ip ? "vakant_tjanst" : null);
       if (!ip && orsak) continue;
-      const last = !ip || lastaPass.has(sid) || lastaDagar.has(gm.datum) || lastaPers.has(person);
+      const last = person != null && (!ip || lastaPass.has(sid) || lastaDagar.has(gm.datum) || lastaPers.has(person));
       if (last && orsak) throw new Fel(`Passet ${gm.datum} för ${person} är låst men personen är registrerad som frånvarande.`);
       const m = { ...gm, grund: person, ursprung: "faktisk", grundschema_person: null, i_period: ip, last, franvaro: orsak, valfri: false, mall: null };
       meta[sid] = m; slots.push(m);
@@ -213,39 +226,49 @@ const OMPL = (() => {
     }
     // behov och nya platser
     const andring = {}, extraInfo = {};
+    for (const g of godkanda || []) for (const b of g.handelser?.behov || []) {
+      const k = b.datum + "|" + b.dygnsdel;
+      andring[k] = (andring[k] || 0) + Number(b.andring);
+    }
+    const kompetenser = new Set((indata.kompetenser || []).map(k => k.id));
     for (const b of h.behov || []) {
       if (!DELAR.includes(b.dygnsdel)) throw new Fel(`Okänd dygnsdel: ${b.dygnsdel}.`);
       if (!iPeriod(b.datum)) throw new Fel(`Behovsändringen ${b.datum} ligger utanför perioden.`);
-      const k = b.datum + "|" + b.dygnsdel; andring[k] = (andring[k] || 0) + (parseInt(b.andring) || 0);
-      if (b.kompetens || b.start) extraInfo[k] = b;
+      const antal = parseInt(b.andring) || 0;
+      if (b.kompetens && (!kompetenser.has(b.kompetens) || antal <= 0)) throw new Fel("Välj en registrerad kompetens för ett ökat behov.");
+      const k = b.datum + "|" + b.dygnsdel; andring[k] = (andring[k] || 0) + antal;
+      if (antal > 0 && (b.kompetens || b.start)) (extraInfo[k] ||= []).push(...Array(antal).fill(b));
     }
-    const korningFor = {}; for (const p of dat) korningFor[p.datum] = p.korning_id;
+    const aktiva = [...akt].sort((a, b) => b.fran_datum.localeCompare(a.fran_datum) || Number(b.id) - Number(a.id));
     const behovDag = {};
     let nr = 0;
     for (let n = start; n <= slut; n++) {
-      const ds = iso(n), res = korningar[korningFor[ds]]?.resultat, bas = dagvarden(indata.behov, n);
+      const ds = iso(n), res = korningar[aktiva.find(a => a.fran_datum <= ds)?.korning_id]?.resultat, bas = dagvarden(indata.behov, n);
       for (const del of DELAR) {
         const k = ds + "|" + del, ordinarie = Number(bas[del] || 0), behov = Math.max(0, ordinarie + (andring[k] || 0));
         behovDag[k] = { ordinarie, behov, andring: andring[k] || 0 };
-        let befintliga = perDagDel[k] || [];
-        const saknas = behov - befintliga.length;
-        if (saknas > 0 && res) {
-          const info = extraInfo[k] || {};
+        const befintliga = perDagDel[k] || [];
+        const extra = extraInfo[k] || [];
+        if (extra.length > behov) throw new Fel(`Fler specificerade pass än det totala behovet ${ds} (${DELNAMN[del]}).`);
+        const antal = Math.max(extra.length, behov - befintliga.length);
+        for (let i = 0; i < antal; i++) {
+          const info = extra[i] || {};
           let mall = mallFor(res, veckodag(n), del, regler);
           if (info.start && info.slut) { const s = hhmm(info.start); let e = hhmm(info.slut); if (e <= s) e += 1440; const r = e - s > 300 && del !== "natt" ? 30 : 0; mall = { start: info.start, slut: info.slut, rast: r, netto: e - s - r }; }
-          for (let i = 0; i < saknas; i++) {
-            nr++; while (meta[`ny:${ds}:${del}:${nr}`]) nr++;
-            const s = hhmm(mall.start); let e = hhmm(mall.slut); if (e <= s) e += 1440;
-            const ps = lokalIso(n, s), pe = lokalIso(n, e), dst = sommartid(ps, pe);
-            const ny = (andring[k] || 0) > 0 && befintliga.length >= ordinarie;
-            const m = { id: `ny:${ds}:${del}:${nr}`, datum: ds, dygnsdel: del, grundschema_person: null, start: ps, slut: pe,
-              netto: Math.max(0, mall.netto + dst), rast: mall.rast, grund: null, sommartid: dst, ursprung: ny ? "behovsokning" : "vakans_grund",
-              i_period: true, last: false, franvaro: null, valfri: false, kompetens: info.kompetens || null, helg: veckodag(n) >= 5, mall: null };
-            meta[m.id] = m; slots.push(m); befintliga = [...befintliga, m];
-          }
-        } else if (saknas < 0) {
-          [...befintliga].sort((x, y) => (x.last - y.last) || ((x.franvaro == null) - (y.franvaro == null)) || (x.id < y.id ? -1 : 1))
-            .slice(0, -saknas).forEach(m => { if (!m.last) m.valfri = true; });
+          nr++; while (meta[`ny:${ds}:${del}:${nr}`]) nr++;
+          const s = hhmm(mall.start); let e = hhmm(mall.slut); if (e <= s) e += 1440;
+          const ps = lokalIso(n, s), pe = lokalIso(n, e), dst = sommartid(ps, pe);
+          const ny = i < extra.length || (!extra.length && (andring[k] || 0) > 0 && befintliga.length >= ordinarie);
+          const m = { id: `ny:${ds}:${del}:${nr}`, datum: ds, dygnsdel: del, grundschema_person: null, start: ps, slut: pe,
+            netto: Math.max(0, mall.netto + dst), rast: mall.rast, grund: null, sommartid: dst, ursprung: ny ? "behovsokning" : "vakans_grund",
+            i_period: true, last: false, franvaro: null, valfri: false, kompetens: info.kompetens || null, helg: veckodag(n) >= 5, mall: null };
+          meta[m.id] = m; slots.push(m); befintliga.push(m);
+        }
+        const overskott = befintliga.length - behov;
+        if (overskott > 0) {
+          befintliga.filter(m => !m.last && !m.kompetens)
+            .sort((x, y) => ((x.franvaro == null) - (y.franvaro == null)) || (x.id < y.id ? -1 : 1))
+            .slice(0, overskott).forEach(m => { m.valfri = true; });
         }
       }
     }
@@ -294,22 +317,21 @@ const OMPL = (() => {
         for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.min(2400, inst.max_minuter_vecka)]);
       } else {
         plan = planerat[pid] || 0;
-        const vecko = {};
-        for (const m of slots) if (m.grund === pid) { const w = Math.floor((dagnr(m.datum) - h0) / 7); vecko[w] = (vecko[w] || 0) + m.netto; }
-        const summa = Object.values(vecko).reduce((s, x) => s + x, 0);
         if (periodLage) {
           const [lo, hi] = saldoGr[pid], pa = lok(start - h0), pb = lok(slut - h0 + 1);
-          maximum = summa + hi;
-          for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, inst.max_minuter_vecka)]);
+          maximum = plan + Math.max(0, hi);
+          for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(veckoOrd[pid + "|" + w] || 0, inst.max_minuter_vecka)]);
           gr.push([pa, pb, Math.max(0, saldoBas[pid] + hi)]);
           if (saldoBas[pid] + lo > 0) golv.push([pa, pb, saldoBas[pid] + lo]);
         } else {
-          maximum = Math.max(summa, plan + inst.max_extra_minuter_period);
-          for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka))]);
+          maximum = plan + inst.max_extra_minuter_period;
+          for (let w = 0; w < dagar / 7; w++) {
+            const tak = Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka);
+            gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(veckoOrd[pid + "|" + w] || 0, tak)]);
+          }
           const faktor = Number(personal[pid].grad ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor;
           rate = Math.round(tkPerson[pid] * faktor * 100 / 60);
         }
-        if (lastaPers.has(pid)) maximum = summa;
         perioder.forEach(([typ, pa, pb], i) => {
           const da = Math.max(pa, h0), db = Math.min(pb, h1); if (da >= db) return;
           const inne = Object.entries(planeratDag).filter(([k]) => { const [q, d] = k.split("|"); return q === pid && d >= iso(da) && d < iso(db); }).reduce((s, [, x]) => s + x, 0);
@@ -737,7 +759,7 @@ const OMPL = (() => {
     const bemannade = period.filter(s => e[s] && !meta[s].valfri), ordinarie = bemannade.filter(s => e[s] === meta[s].grund);
     const nyaDel = andrade.filter(s => e[s] && !vik.has(e[s]) && !Object.values(meta).some(m => m.grund === e[s] && m.dygnsdel === meta[s].dygnsdel)).length;
     const behovPass = period.filter(s => !meta[s].valfri).length;
-    return {
+    const ut = {
       behov: { vakanser_fore: vak(f).length, vakanser: vak(e).length, tackta: vak(f).length - vak(e).length,
         tackningsgrad: Math.round(1000 * (1 - vak(e).length / Math.max(1, behovPass))) / 10,
         kompetensbrist: (r?.kompetensbrist || []).reduce((s, k) => s + k.saknas, 0), kapacitet: sammanfattaKap(kapacitet(U, e)) },
@@ -750,8 +772,9 @@ const OMPL = (() => {
         individuell_timkostnad: Object.values(tkp).some(v => v !== tk), schablon: !U._los.indata.timkostnad_kr },
       kvalitet: { ordinarie_andel: Math.round(1000 * ordinarie.length / Math.max(1, bemannade.length)) / 10,
         vikariepass: period.filter(s => vik.has(e[s])).length, kontinuitetspoang: r?.kontinuitetspoang ?? null },
-      saldo, saldo_max_h: saldo ? Math.round(Math.max(0, ...Object.values(saldo).map(x => Math.abs(x.utgaende))) / 6) / 10 : null,
     };
+    if (saldo) { ut.saldo = saldo; ut.saldo_max_h = Math.round(Math.max(0, ...Object.values(saldo).map(x => Math.abs(x.utgaende))) / 6) / 10; }
+    return ut;
   }
 
   // ---------------------------------------------------------------- optimera alla profiler

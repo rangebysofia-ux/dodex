@@ -227,6 +227,11 @@ def test_behorighet_och_enhetsavgransning(klient, monkeypatch):
     _vanta(k, oid)
     # schemaläggaren når bara sin enhet
     assert k.post("/api/logga-in", json={"anvandare": "sl1", "losenord": "schemalosenord1"}).status_code == 200
+    assert {e["id"] for e in k.get("/api/enheter").json()} == {e2}
+    assert k.get(f"/api/enheter/{eid}").status_code == 403
+    assert k.get(f"/api/korningar/{kid}").status_code == 403
+    assert k.post(f"/api/korningar/{kid}/aktivera", json={"fran_datum": FRAN}).status_code == 403
+    assert k.get(f"/api/enheter/{eid}/smart-repair/grundscheman").status_code == 403
     assert k.get(f"/api/enheter/{eid}/smart-repair").status_code == 403
     assert k.get(f"/api/smart-repair/{oid}").status_code == 403
     assert k.get(f"/api/smart-repair/{oid}/excel").status_code == 403
@@ -307,3 +312,68 @@ def test_periodomplanering_saldo_foreslas_fran_forra_perioden(klient):
     x = k.get(f"/api/smart-repair/{oid}/excel")
     from openpyxl import load_workbook
     assert "Saldo" in load_workbook(io.BytesIO(x.content)).sheetnames
+
+
+def test_heldagsfranvaro_fangar_nattpass_fore_perioden(schema):
+    indata, res = schema
+    akt = [{"id": 1, "enhet_id": 1, "korning_id": 7, "fran_datum": FRAN}]
+    u0 = _underlag(schema)
+    natt = next(m for m in u0["meta"].values()
+                if m["i_period"] and m["dygnsdel"] == "natt" and m["slut"][:10] > m["datum"])
+    dag = natt["slut"][:10]
+    u = omplanering.bygg(indata, akt, {7: {"resultat": res}}, dag, dag, {
+        "franvaro": [{"person": natt["grund"], "fran": dag}],
+    })
+    assert natt["id"] not in u["meta"]
+
+
+def test_kompetensbehov_kvar_vid_overkapacitet(schema):
+    indata, res = copy.deepcopy(schema)
+    indata["behov"] = {"alla": {"morgon": 0, "kvall": 0, "natt": 0}}
+    u = _underlag((indata, res), {"behov": [
+        {"datum": PERIOD[0], "dygnsdel": "kvall", "andring": 1, "kompetens": "del"},
+    ]})
+    kravpass = next(m for m in u["meta"].values() if m["kompetens"] == "del")
+    assert kravpass["ursprung"] == "behovsokning" and not kravpass["valfri"]
+    pass_ = next(p for p in u["data"]["pass"] if p["id"] == kravpass["id"])
+    assert pass_["kandidater"]
+    assert {k["person"] for k in pass_["kandidater"]} <= {
+        p["id"] for p in indata["personal"] if "del" in p.get("kompetenser", [])
+    }
+
+
+def test_samtidiga_beslut_och_andrat_underlag(klient):
+    from concurrent.futures import ThreadPoolExecutor
+
+    k, db, eid, _ = klient
+    endpoint = f"/api/enheter/{eid}/smart-repair"
+    kropp = {"fran": PERIOD[0], "till": PERIOD[1], "profiler": ["stabilitet"], "avvagning": False}
+    oid = k.post(endpoint, json=kropp).json()["id"]
+    o = _vanta(k, oid)
+    assert o["status"] == "klar", o.get("fel")
+    beslut = {"beslut": "godkand", "profil": "stabilitet"}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        status = list(pool.map(lambda _: k.post(f"/api/smart-repair/{oid}/beslut", json=beslut).status_code, range(2)))
+    assert sorted(status) == [200, 409]
+    assert sum(r["handelse"] == "omplanering_godkand" for r in db.revisionslogg(eid)) == 1
+
+    oid = k.post(endpoint, json=kropp).json()["id"]
+    assert _vanta(k, oid)["status"] == "klar"
+    e = db.enhet(eid)
+    e["indata"]["timkostnad_kr"] = 400
+    assert k.put(f"/api/enheter/{eid}", json={"namn": e["namn"], "indata": e["indata"]}).status_code == 200
+    svar = k.post(f"/api/smart-repair/{oid}/beslut", json=beslut)
+    assert svar.status_code == 409 and "Planeringsunderlaget" in svar.json()["detail"]
+
+
+def test_sankt_tak_hojs_inte_av_flyttbara_pass_i_faktisk_planering(schema):
+    u0 = _underlag(schema)
+    pass_ = [m for m in u0["meta"].values() if m["i_period"] and m["grund"] == "A1"]
+    assert pass_
+    historik = [{"plan": {m["id"]: "A5" for m in pass_}, "meta": u0["meta"]}]
+    u = _underlag(schema, inst={"max_extra_minuter_vecka": 0, "max_extra_minuter_period": 0}, godkanda=historik)
+    person = next(p for p in u["data"]["personal"] if p["id"] == "A5")
+    assert person["max_arbetsminuter"] == person["planerade_minuter"]
+    vecka = person["arbetstidsgranser"][1]
+    min_orig = sum(m["netto"] for m in u0["meta"].values() if m["grund"] == "A5" and m["i_period"])
+    assert vecka["max_minuter"] == min_orig

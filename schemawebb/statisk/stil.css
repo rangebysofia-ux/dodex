@@ -636,16 +636,18 @@ td:has(> .pass.jourdel-2) { padding-left: 0 !important; }
 /* ---------- Smart Repair (smartrepair.js): schemavyn först, konkreta tider, mjuka toner */
 .sr-periodrad { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
 .sr-periodrad > div { min-width: 140px; }
-.sr-periodrad .sr-grund { flex: 1 1 220px; display: flex; flex-direction: column; padding-bottom: 6px; }
+.sr-periodrad .sr-grund { flex: 1 1 220px; display: flex; flex-direction: column; min-width: 0; }
+.sr-grund select { width: 100%; }
 .sr-periodrad .sr-knappar { display: flex; gap: 8px; margin-left: auto; }
 .sr-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .sr-layout > * { display: grid; gap: 20px; min-width: 0; }
 .sr-sida { position: sticky; top: 16px; }
 @media (max-width: 1180px) { .sr-layout { grid-template-columns: 1fr; } .sr-sida { position: static; } }
+#sr-panel { max-height: 65dvh; overflow-y: auto; }
 .sr-tabell { overflow-x: auto; margin: 14px -6px 0; padding: 0 6px 4px; -webkit-overflow-scrolling: touch; }
 table.sr-schema { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 640px; font-size: 13px; }
 table.sr-schema th, table.sr-schema td { border-bottom: 1px solid var(--rutnat); padding: 4px; vertical-align: top; }
-table.sr-schema td { min-width: 86px; }
+table.sr-schema td { min-width: 94px; }
 table.sr-schema thead th { position: sticky; top: 0; background: var(--yta); z-index: 1; font-weight: 600; }
 table.sr-schema th:first-child { position: sticky; left: 0; background: var(--yta); z-index: 2; text-align: left; min-width: 104px; }
 table.sr-schema .helg { background: var(--helg); }
@@ -659,8 +661,9 @@ table.sr-schema tr.vakrad td, table.sr-schema tr.vakrad th { border-top: 2px sol
 .sr-dag:not(:disabled):hover, .sr-person:not(:disabled):hover { background: var(--accent-svag); }
 .sr-dag:disabled, .sr-person:disabled { opacity: 1; cursor: default; }
 .sr-person small { color: var(--dampad); font-size: 11.5px; }
-.sr-pass { display: flex; flex-direction: column; align-items: flex-start; width: 100%; border-radius: 10px; padding: 4px 8px; margin: 0 0 3px; font: 600 12.5px/1.25 var(--sans);
+.sr-pass { display: flex; flex-direction: column; align-items: flex-start; width: 100%; border-radius: 10px; padding: 4px 5px; margin: 0 0 3px; font: 600 12.5px/1.25 var(--sans);
   border: 1px solid transparent; background: var(--yta2); color: var(--text); text-align: left; position: relative; font-variant-numeric: tabular-nums; }
+.sr-pass > span { white-space: nowrap; }
 .sr-pass em { font-style: normal; font-weight: 500; font-size: 11px; opacity: .85; }
 .sr-pass.morgon { background: var(--morgon-bg); color: var(--morgon-text); border-color: var(--morgon-kant); }
 .sr-pass.kvall { background: var(--kvall-bg); color: var(--kvall-text); border-color: var(--kvall-kant); }
@@ -695,6 +698,7 @@ table.sr-kapacitet th { color: var(--dampad); font-weight: 600; padding: 2px 4px
 table.sr-kapacitet th.helg { color: var(--guld-djup); }
 table.sr-kapacitet tbody th { text-align: left; padding-right: 8px; }
 table.sr-kapacitet td { min-width: 34px; height: 28px; text-align: center; border-radius: 8px; font-weight: 700; }
+table.sr-kapacitet td small { display: block; font-size: 11px; font-weight: 500; }
 table.sr-kapacitet td.ok, .sr-prick.ok { background: var(--bra-bg); color: var(--bra); }
 table.sr-kapacitet td.under, .sr-prick.under { background: var(--kritisk-bg); color: var(--kritisk); }
 table.sr-kapacitet td.over, .sr-prick.over { background: var(--over-bg); color: var(--over); }
@@ -745,7 +749,7 @@ svg.sr-avvagning .sr-punkt text { font-size: 12px; font-weight: 700; fill: var(-
 @media (max-width: 600px) {
   .sr-periodrad > div { min-width: 0; flex: 1 1 130px; }
   .sr-periodrad .sr-knappar { width: 100%; margin-left: 0; } .sr-periodrad .sr-knappar button { flex: 1; }
-  table.sr-schema td { min-width: 78px; } table.sr-schema th:first-child { min-width: 78px; }
+  table.sr-schema td { min-width: 90px; } table.sr-schema th:first-child { min-width: 78px; }
   .sr-mini { grid-template-columns: 1fr; }
 }
 

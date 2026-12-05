@@ -7,9 +7,10 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
-_las = threading.Lock()
+_las = threading.RLock()
 _conn = None
 
 SCHEMA = """
@@ -88,7 +89,7 @@ create table if not exists revisionslogg (
     detaljer text
 );
 create index if not exists revisionslogg_enhet on revisionslogg(enhet_id);
--- enhetsavgränsning: har ett konto rader här når det bara de enheterna i Smart Repair (chefer når alla)
+-- enhetsavgränsning: har ett konto rader här når det bara de enheterna (chefer når alla)
 create table if not exists anvandare_enheter (
     namn text not null collate nocase,
     enhet_id integer not null,
@@ -128,6 +129,8 @@ def anslut(fil=None):
             _conn.execute("alter table enheter add column farg text")
         # körningar som var igång när servern stängdes blir aldrig klara
         _conn.execute("update korningar set status = 'fel', fel = 'Avbröts när servern startades om. Kör igen.' "
+                      "where status in ('i kö', 'kör')")
+        _conn.execute("update omplaneringar set status = 'fel', steg = null, fel = 'Avbröts när servern startades om. Kör igen.' "
                       "where status in ('i kö', 'kör')")
         _conn.commit()
 
@@ -240,6 +243,12 @@ def uppdatera_korning(kid, **falt):
     satt = ", ".join(f"{k} = ?" for k in falt)
     varden = [json.dumps(v, ensure_ascii=False) if k in JSONFALT and v is not None else v for k, v in falt.items()]
     kor(f"update korningar set {satt} where id = ?", *varden, kid)
+
+
+def korningens_enhet(kid):
+    with _las:
+        rad = _db().execute("select enhet_id from korningar where id = ?", (kid,)).fetchone()
+    return rad["enhet_id"] if rad else None
 
 
 def korning(kid):
@@ -382,6 +391,30 @@ def logga(handelse, anvandare=None, roll=None, enhet_id=None, objekt=None, detal
     kor("insert into revisionslogg (tid, anvandare, roll, enhet_id, handelse, objekt, detaljer) values (?, ?, ?, ?, ?, ?, ?)",
         time.time(), anvandare, roll, enhet_id, handelse, objekt,
         json.dumps(detaljer, ensure_ascii=False) if detaljer is not None else None)
+
+
+@contextmanager
+def omplaneringsunderlag(skriv=False):
+    """Håll en sammanhängande ögonblicksbild medan underlaget läses."""
+    with _las:
+        conn = _db()
+        conn.execute("begin immediate" if skriv else "begin")
+        with conn:
+            yield conn
+
+
+def spara_omplaneringsbeslut(conn, oid, eid, beslut, vald, vem, roll, kommentar):
+    tid = time.time()
+    conn.execute(
+        "update omplaneringar set beslut = ?, vald = ?, beslutad_av = ?, beslutad_tid = ?, kommentar = ? where id = ?",
+        (beslut, json.dumps(vald) if vald else None, vem, tid, kommentar, oid),
+    )
+    conn.execute(
+        "insert into revisionslogg (tid, anvandare, roll, enhet_id, handelse, objekt, detaljer) "
+        "values (?, ?, ?, ?, ?, ?, ?)",
+        (tid, vem, roll, eid, f"omplanering_{beslut}", f"omplanering:{oid}",
+         json.dumps({"vald": vald, "kommentar": kommentar}, ensure_ascii=False)),
+    )
 
 
 def revisionslogg(enhet_id, antal=200):

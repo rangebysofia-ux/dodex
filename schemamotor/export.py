@@ -466,11 +466,12 @@ def smart_repair_excel(omplanering, vald):
                 if franvarande and not pass_:
                     text = ORSAKER.get(meta[franvarande[0]]["franvaro"], "Frånvaro")
                 rad.append(text)
-                celler.append((pass_, franvarande))
+                tidigare = [s for s, p in fore.items() if p == pid and meta[s]["datum"] == ds]
+                celler.append((pass_, franvarande, tidigare))
             w.append(rad)
-            for i, (pass_, franvarande) in enumerate(celler):
+            for i, (pass_, franvarande, tidigare) in enumerate(celler):
                 c = w.cell(w.max_row, i + 2)
-                if markera and any(plan[s] != fore[s] for s in pass_):
+                if markera and any(plan[s] != fore[s] for s in (*pass_, *tidigare)):
                     c.fill = andrad
                 elif franvarande and not pass_:
                     c.fill = franv
@@ -534,6 +535,11 @@ def smart_repair_excel(omplanering, vald):
         w.append([])
         w.append(["Periodomplanering: ingen mertid eller övertid. Skillnaden förs över som saldo till nästa period, "
                   f"högst ±{round(int((u.get('installningar') or {}).get('saldo_minuter', 660)) / 60, 1):g} h."])
+    for blad_ in wb:
+        for rad in blad_.iter_rows():
+            for cell in rad:
+                if cell.data_type == "f":
+                    cell.data_type = "s"  # namn och id-koder ska läsas som text
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
