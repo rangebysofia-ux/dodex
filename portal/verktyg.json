@@ -1,0 +1,53 @@
+{
+  "portal": {
+    "namn": "Dodex",
+    "doman": "dodex.se",
+    "rubrik": "Verktyg för schema, bemanning och planering i vård och omsorg",
+    "ingress": "Samlade verktyg som hjälper chefer och planerare att lägga hållbara scheman, räkna på bemanning och fatta beslut på riktiga underlag.",
+    "kontakt": "© Sofia Rångeby"
+  },
+  "verktyg": [
+    {
+      "id": "schema-light",
+      "namn": "Dodex Schema light",
+      "kort": "Lägg cykliska grundscheman för dygnet runt-verksamhet direkt i webbläsaren. Granskar dygnsvila, veckovila och rast.",
+      "kategori": "Schema",
+      "status": "klar",
+      "typ": "fil",
+      "repo": "rangebysofia-ux/dodex",
+      "gren": "main",
+      "fil": "light/schema-light.html"
+    },
+    {
+      "id": "nattschema",
+      "namn": "Nattschema",
+      "kort": "Rullande nattscheman med flera förslag att jämföra och export till Excel.",
+      "kategori": "Schema",
+      "status": "kommer",
+      "typ": "fil",
+      "repo": "rangebysofia-ux/nattschema",
+      "gren": "main",
+      "fil": "index.html"
+    },
+    {
+      "id": "beordringskompassen",
+      "namn": "Beordringskompassen",
+      "kort": "Stöd när pass behöver beordras: vem kan, vem får och i vilken ordning.",
+      "kategori": "Bemanning",
+      "status": "kommer",
+      "typ": "mapp",
+      "repo": "rangebysofia-ux/beordringskompassen",
+      "gren": "main",
+      "mapp": "docs"
+    },
+    {
+      "id": "bemanningsflode",
+      "namn": "Bemanningsflöde",
+      "kort": "Från behov till bemanning: följ flödet steg för steg.",
+      "kategori": "Bemanning",
+      "status": "kommer",
+      "typ": "lank",
+      "adress": "https://exempel.dodex.se"
+    }
+  ]
+}

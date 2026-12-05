@@ -1,0 +1,58 @@
+/* Dodex – gemensam stil för portalen och verktygsramen.
+   Färgerna är desamma som i Dodex Schema (skogsgrönt och guld). */
+:root {
+  --bg: #f8f9f7; --yta: #ffffff; --yta2: #f3f5f2; --text: #25332f; --dampad: #5d6b67; --linje: #e4e8e3;
+  --accent: #193f38; --accent-text: #ffffff; --accent-svag: #e6efe8;
+  --guld: #d5b46a; --guld-djup: #a9863a; --varn: #8a6212; --varn-bg: #faf1dc;
+  --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --marke: "Cinzel", Georgia, serif;
+  --ram: 56px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121c1a; --yta: #1a2724; --yta2: #20302c; --text: #e8ece8; --dampad: #a9b6b1; --linje: #2c3d38;
+    --accent: #a8c5b0; --accent-text: #13221e; --accent-svag: #24372f;
+    --guld-djup: #d5b46a; --varn: #e8c47a; --varn-bg: #352c19; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 16px/1.55 var(--sans); }
+a { color: inherit; }
+
+/* Övre list: samma på startsidan och i varje verktyg */
+.dodex-list { height: var(--ram); display: flex; align-items: center; gap: 14px; padding: 0 max(16px, env(safe-area-inset-left));
+  background: #0d0c0a; color: #f3efe4; border-bottom: 1px solid #2b2618; position: sticky; top: 0; z-index: 10; }
+.dodex-list .marke { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.dodex-list .marke img { width: 34px; height: 34px; }
+.dodex-list .marke b { font: 700 19px/1 var(--marke); letter-spacing: .08em; color: var(--guld); }
+.dodex-list .sep { color: #6f6a5c; }
+.dodex-list .titel { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dodex-list .hoger { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.dodex-list select, .dodex-list .knapp { background: #1f1c15; color: #f3efe4; border: 1px solid #4a4230; border-radius: 8px;
+  padding: 6px 10px; font: 500 14px var(--sans); text-decoration: none; cursor: pointer; }
+.dodex-list .knapp:hover, .dodex-list select:hover { border-color: var(--guld); }
+@media (max-width: 640px) { .dodex-list .sep, .dodex-list .titel, .dodex-list .dolj-mobil { display: none; } }
+
+/* Startsidan */
+.sida { max-width: 1040px; margin: 0 auto; padding: 48px max(20px, env(safe-area-inset-left)) 80px; }
+.hero h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.15; margin: 0 0 12px; text-wrap: balance; }
+.hero p { color: var(--dampad); max-width: 680px; margin: 0; font-size: 18px; }
+.kategori { margin-top: 44px; }
+.kategori h2 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--guld-djup); margin: 0 0 14px; }
+.kort-rutnat { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.kort { background: var(--yta); border: 1px solid var(--linje); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px;
+  text-decoration: none; transition: border-color .15s, transform .15s; }
+a.kort:hover { border-color: var(--guld); transform: translateY(-2px); }
+.kort h3 { margin: 0; font-size: 19px; }
+.kort p { margin: 0; color: var(--dampad); flex: 1; }
+.kort .fot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.kort .oppna { font-weight: 700; color: var(--accent); }
+.etikett { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-svag); color: var(--accent); }
+.etikett.kommer { background: var(--varn-bg); color: var(--varn); }
+.kort.kommer { opacity: .75; }
+.sidfot { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--linje); color: var(--dampad); font-size: 14px; }
+
+/* Verktygsramen: verktyget fyller resten av fönstret */
+.ram-sida { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.ram-sida iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }

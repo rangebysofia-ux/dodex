@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$verktyg_namn – $namn</title>
+<link rel="icon" href="/gemensamt/logga.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Cinzel:wght@700&display=swap">
+<link rel="stylesheet" href="/gemensamt/dodex.css">
+</head>
+<body class="ram-sida">
+<header class="dodex-list">
+  <a class="marke" href="/" title="Till alla verktyg"><img src="/gemensamt/logga.svg" alt=""><b>$namn_versal</b></a>
+  <span class="sep">›</span><span class="titel">$verktyg_namn</span>
+  <nav class="hoger">
+    <select aria-label="Byt verktyg" onchange="if(this.value)location.href=this.value">
+      <option value="">Byt verktyg …</option>
+$meny
+    </select>
+    <a class="knapp dolj-mobil" href="$app_adress" title="Öppna verktyget utan Dodex-listen">Helskärm</a>
+  </nav>
+</header>
+<iframe src="$app_adress" title="$verktyg_namn"></iframe>
+</body>
+</html>
