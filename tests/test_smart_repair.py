@@ -90,3 +90,24 @@ def test_chain_reassignment():
     assert r["forslag"]["lor"] == "B"
     assert r["forslag"]["resurs"] == "C"
     assert not r["vakanser"]
+
+
+def test_research_archive_is_local():
+    import csv
+    import json
+    from pathlib import Path
+    root = Path(__file__).parent / "fall"
+    with (root / "mpp_reference" / "index.csv").open(encoding="utf-8", newline="") as f:
+        assert sum(1 for _ in csv.DictReader(f)) == 6912
+    archive = json.loads((root / "mpp_research_samples.json").read_text(encoding="utf-8"))
+    assert archive["license"] == "CC BY 4.0"
+    assert len(archive["cases"]) == 5
+    assert all(c["data"]["ops"] for c in archive["cases"])
+
+
+def test_native_hint_is_valid():
+    from schemamotor.smart_repair import snabbforslag
+    d = data()
+    hint = snabbforslag(d)
+    assert hint is not None
+    assert not kontrollera(d, hint)
