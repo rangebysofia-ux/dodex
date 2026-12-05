@@ -24,7 +24,7 @@ Menyn **Smart Repair** (`#/e/{enhet}/smart-repair`, `schemawebb/statisk/smartrep
 
 ## Två lägen: periodomplanering och korttidsfrånvaro
 
-**Periodomplanering** (`lage: "period"`, standard i gränssnittet, beslut 39 i `docs/regelhierarki.md`). Grundschemat rullar, till exempel 6 veckor. Inför varje period lyfts grunden upp och justeras för kända händelser: semester, utbildning och annan ledighet. Omplaneringen är inte övertidsberedskap:
+**Periodomplanering** (`lage: "period"`, standard i gränssnittet, beslut 42 i `docs/regelhierarki.md`). Grundschemat rullar, till exempel 6 veckor. Inför varje period lyfts grunden upp och justeras för kända händelser: semester, utbildning och annan ledighet. Omplaneringen är inte övertidsberedskap:
 
 - Ingen mertid eller övertid. Arbetstiden räknas över hela perioden, och skillnaden mot grunden blir **saldo till nästa period**: `saldo ut = saldo in + (arbetad tid − grundtid)`, där grundtiden är periodens tid i grundschemat minus frånvaro som inte är arbetstid.
 - Saldot får vara högst ±`saldo_minuter` (standard 660, alltså ±11 h). Det är ett hårt villkor per person (golv och tak för periodens arbetstid), aldrig en vikt. Gränsen är användarens uppgift om AB och inte kontrollerad mot avtalstexten; den ändras i inställningarna.
