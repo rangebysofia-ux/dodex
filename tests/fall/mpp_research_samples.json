@@ -1,0 +1,161 @@
+{
+  "source": "https://github.com/basmakdd/MPP-ITC2019",
+  "author": "Basma Alharbi",
+  "version": "2.0.0 (repository README)",
+  "doi": "10.5281/zenodo.24522318",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "modification": "Selected patches wrapped with provenance; original operations unchanged. Not municipal scheduling instances.",
+  "cases": [
+    {
+      "path": "data/patches/bet-sum18__A1_S1_s1.json",
+      "blob_sha": "9efc0b95598d218a20121cf6fedf81310e0f8ac0",
+      "source": "https://github.com/basmakdd/MPP-ITC2019/blob/main/data/patches/bet-sum18__A1_S1_s1.json",
+      "data": {
+        "instance": "bet-sum18",
+        "scenario": "A1",
+        "severity": "S1",
+        "seed": 1,
+        "family": "A",
+        "ops": [
+          {
+            "op": "drop_times",
+            "cls": 97,
+            "idx": [
+              1
+            ]
+          },
+          {
+            "op": "drop_times",
+            "cls": 98,
+            "idx": [
+              0
+            ]
+          }
+        ],
+        "try": 0
+      }
+    },
+    {
+      "path": "data/patches/bet-sum18__A1_S3_s1.json",
+      "blob_sha": "8a815f90fb83c6f1aa18a130ce147a1dae9d854a",
+      "source": "https://github.com/basmakdd/MPP-ITC2019/blob/main/data/patches/bet-sum18__A1_S3_s1.json",
+      "data": {
+        "instance": "bet-sum18",
+        "scenario": "A1",
+        "severity": "S3",
+        "seed": 1,
+        "family": "A",
+        "ops": [
+          {
+            "op": "drop_times",
+            "cls": 52,
+            "idx": [
+              1
+            ]
+          },
+          {
+            "op": "drop_times",
+            "cls": 71,
+            "idx": [
+              0
+            ]
+          },
+          {
+            "op": "drop_times",
+            "cls": 107,
+            "idx": [
+              0
+            ]
+          },
+          {
+            "op": "drop_times",
+            "cls": 108,
+            "idx": [
+              1
+            ]
+          },
+          {
+            "op": "drop_times",
+            "cls": 4,
+            "idx": [
+              0
+            ]
+          },
+          {
+            "op": "drop_times",
+            "cls": 5,
+            "idx": [
+              1
+            ]
+          }
+        ],
+        "try": 0
+      }
+    },
+    {
+      "path": "data/patches/bet-sum18__A9_S1_s1.json",
+      "blob_sha": "81ecdc7e3e3bedcc724ac190cabebbfb381edd3b",
+      "source": "https://github.com/basmakdd/MPP-ITC2019/blob/main/data/patches/bet-sum18__A9_S1_s1.json",
+      "data": {
+        "instance": "bet-sum18",
+        "scenario": "A9",
+        "severity": "S1",
+        "seed": 1,
+        "family": "A",
+        "ops": [
+          {
+            "op": "drop_times",
+            "cls": 27,
+            "idx": [
+              2
+            ]
+          }
+        ],
+        "try": 0
+      }
+    },
+    {
+      "path": "data/patches/bet-sum18__B1_S1_s1.json",
+      "blob_sha": "c6a727544d30ae6aa299a152a2597793d6bc9c95",
+      "source": "https://github.com/basmakdd/MPP-ITC2019/blob/main/data/patches/bet-sum18__B1_S1_s1.json",
+      "data": {
+        "instance": "bet-sum18",
+        "scenario": "B1",
+        "severity": "S1",
+        "seed": 1,
+        "family": "B",
+        "ops": [
+          {
+            "op": "set_assign",
+            "cls": 84,
+            "time_idx": 0,
+            "room": 36
+          }
+        ],
+        "try": 0
+      }
+    },
+    {
+      "path": "data/patches/bet-sum18__B2_S1_s1.json",
+      "blob_sha": "81c5c4b88283edc8bf7783b8e5edc70ce26c10ec",
+      "source": "https://github.com/basmakdd/MPP-ITC2019/blob/main/data/patches/bet-sum18__B2_S1_s1.json",
+      "data": {
+        "instance": "bet-sum18",
+        "scenario": "B2",
+        "severity": "S1",
+        "seed": 1,
+        "family": "B",
+        "ops": [
+          {
+            "op": "set_assign",
+            "cls": 109,
+            "time_idx": 0,
+            "room": 33
+          }
+        ],
+        "try": 0
+      }
+    }
+  ]
+}
