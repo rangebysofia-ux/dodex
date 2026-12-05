@@ -6,7 +6,7 @@ Matematisk omplanering av ett **godkänt och aktiverat grundschema** på riktiga
 
 Menyn **Smart Repair** (`#/e/{enhet}/smart-repair`, `schemawebb/statisk/smartrepair.js`).
 
-1. **Välj period** (högst 42 dagar). Grundschemat som gäller visas.
+1. **Välj aktiverat grundschema och period** (högst 42 dagar). Schemavalet ställer in aktiveringens första vecka. Datumen styr vilket grundschema som gäller varje dag och ett schema­byte inom perioden visas. Kapacitetstabellen visar bemannade pass och behov tillsammans med skillnaden.
 2. **Registrera störningar direkt i schemat.** Schemat visar faktiska arbetstider per medarbetare och dag, vakanta platser och kapacitet mot behov per dag, kväll och natt (helg markerad).
    - Tryck på ett **pass**: frånvaro för passet, frånvaro hela dagen (sjuk, vård av barn, semester, utbildning, tjänstledig, annan), gör passet vakant, lås passet.
    - Tryck på en **medarbetare**: frånvaro under flera dagar, vakant tjänst hela perioden, lås medarbetaren (behåller sina pass, får inga nya).
@@ -26,12 +26,12 @@ Menyn **Smart Repair** (`#/e/{enhet}/smart-repair`, `schemawebb/statisk/smartrep
 - Grundschemat (`korningar`, `aktiveringar`) läses men skrivs aldrig.
 - En omplanering sparas i tabellen `omplaneringar` med störningar, inställningar, alla alternativ och beslutet.
 - En **godkänd** omplanering är faktisk planering. Nästa omplanering som överlappar använder den som utgångsläge: dess tilldelningar, frånvaro och vikarier gäller fortfarande (`godkanda` i `omplanering.bygg`).
-- Har en annan omplanering godkänts efter att en beräkning gjordes avvisas godkännandet (409) och beräkningen måste göras om.
+- Godkännande jämför underlaget med den version som beräknades. Vid ändrade aktiveringar, arbetstidsunderlag, enhetsinställningar eller godkända omplaneringar som påverkar modellen returneras 409. Beslut och revisionspost sparas i samma transaktion. Äldre, oavgjorda förslag måste räknas om en gång för att få en underlagsversion.
 
 ## Behörighet, enhetsavgränsning och revisionslogg
 
 - Alla vägar kräver inloggning. Godkännande kräver samma rätt som att godkänna scheman.
-- **Enhetsavgränsning:** en chef kan begränsa ett konto till vissa enheter (`PUT /api/anvandare/{namn}/enheter`, tom lista = alla). Kontot når då bara de enheternas omplaneringar, export, Holly-underlag och logg (403 annars). Chefer når alla. Begränsningen gäller Smart Repair; övriga sidor är oförändrade. På sidan **Konton** visar kolumnen Enheter begränsningen, och en chef ändrar den med *Ändra*.
+- **Enhetsavgränsning:** en chef kan begränsa ett konto till vissa enheter (`PUT /api/anvandare/{namn}/enheter`, tom lista = alla). Kontot når då bara de enheternas omplaneringar, export, Holly-underlag och logg (403 annars). Chefer når alla. Enhetslistan, enhetssidorna, körningar och sparade analyser använder samma avgränsning. På sidan **Konton** visar kolumnen Enheter begränsningen, och en chef ändrar den med *Ändra*.
 - **Revisionslogg** (`revisionslogg`, bara tillägg): skapad, beräknad, godkänd, förkastad, export och ändrad behörighet, med vem, roll, tid, enhet och detaljer. `GET /api/enheter/{id}/revisionslogg`, knappen Revisionslogg i gränssnittet.
 
 ## Modell (schemamotor/smart_repair.py)
@@ -75,7 +75,7 @@ Resultatet granskas två gånger: `smart_repair.kontrollera` (oberoende av model
 - Jourpass (Bilaga J) är låsta och flyttas inte.
 - **Sommartid:** tider räknas i verkliga minuter i Europe/Stockholm (`zoneinfo`). Ett nattpass över omställningen är en timme längre (oktober) eller kortare (mars), både i vila och i arbetstid; dygnsfönster följer lokal tid. Passets `sommartid` visas i gränssnittet.
 - **Rast:** efter omplaneringen placeras rasten i varje pass (`placera_raster`) så att inget arbetspass är längre än 5 h i följd (lag), med så få samtidiga raster per dag och dygnsdel som möjligt, nära mitten. `granska_raster` kontrollerar placeringen oberoende. Rasten visas i schemat och i Excel.
-- **Längre referensperioder:** kalenderår med högst `max_extra_minuter_ar` (standard 200 h, ATL 8 och 8 a §§) och beräkningsperiod på `berakningsperiod_manader` (standard 4, kalenderjusterade) med högst `max_snitt_minuter_vecka` i snitt (48 h, ATL 10 b §). Tidigare extra tid kommer från godkända omplaneringar (`faktisk_extra`, senaste godkända gäller per datum). Kollektivavtal kan ge andra värden; ändra dem då i inställningarna.
+- **Längre referensperioder:** kalenderår med högst `max_extra_minuter_ar` (standard 200 h, ATL 8 och 8 a §§) och beräkningsperiod på `berakningsperiod_manader` (standard 4, kalenderjusterade) med högst `max_snitt_minuter_vecka` i snitt (48 h, ATL 10 b §). Tidigare extra tid kommer från godkända omplaneringar (`faktisk_extra`, senaste godkända gäller per datum). Kollektivavtal kan ge andra värden. Ändra dem då i inställningarna. Kända pass i andra enheter räknas också in i beräkningsperiodens genomsnitt.
 - **Pass i andra enheter:** medarbetare kopplas mellan enheter med samma anställnings-id (`anstallning`, en id-kod). Deras grundschema och godkända omplaneringar i andra enheter blir fasta pass (`externa`) som räknas i vila och arbetstid och syns som *annan enhet* i schemat, utan den andra enhetens namn. Överlappar ett externt pass ett eget pass i grundschemat kan det egna passet inte bemannas av personen och blir en vakans att täcka (hindret visas som *Överlapp*).
 
 ## Lättversionen
@@ -103,9 +103,9 @@ Lättversionen har samma gränssnitt (`smartrepair.js`), med `light/omplanering.
 
 ## Kvarvarande begränsningar
 
-- **Kompetensmix:** kompetenskraven per dag och dygnsdel följs som mjukt mål, men nya platser från ett ökat behov där det redan fanns överkapacitet skapas inte, och då gäller inte heller ett angivet kompetenskrav på ändringen.
+- **Kompetensmix:** en uttryckligen kompetenskrävande bemanningsplats kräver behörig personal även vid överkapacitet. Bemanningsplatsen kan stå vakant trots att det finns tillräckligt många i tjänst. Grundschemats övergripande kompetensmix är ett separat mjukt täckningsmål.
 - **Frånvaro för hela dagar** gäller kalenderdygn 00–24, även ett nattpass som går in i dygnet. Använd frånvaro per pass för att vara exakt.
-- **Referensperioder:** extra tid före horisonten räknas bara från godkända omplaneringar i Dodex, inte från tidrapportering. Kompensationsledighet räknas inte.
+- **Referensperioder:** extra tid före horisonten räknas bara från godkända omplaneringar i Dodex, inte från tidrapportering. Extern tidrapportering, mertid som uppstått utanför Dodex och kompensationsledighet ingår inte. Arbetstid per kalendervecka och referensperiod hänförs till passets startdatum.
 - **Kostnaden** är en uppskattning: OB räknas med rasten mitt i passet som i `ob.js`, och tillägg utöver OB (till exempel obekväm övertid) ingår inte.
 - **Flera enheter:** pass i andra enheter är fasta. Samplanering, där en omplanering flyttar pass i flera enheter samtidigt, återstår.
 - **Lättversionen** bevisar inte optimalitet och har ingen avvägningskurva.
@@ -131,6 +131,6 @@ CSV-filerna kopierades utan avsiktliga innehållsändringar. Dessa data är fors
 ## Nästa steg före drift
 
 1. Granskning av användaren och provning på grenen `test` (AGENTS.md). Ingen driftsättning utan granskning.
-2. Rastplacering, lokala regler och längre referensperioder i omplaneringen; samplanering mellan enheter.
+2. Verifiera lokala regelprofiler mot verksamhetens underlag och utvärdera samplanering mellan enheter.
 3. Kommunala benchmarkfamiljer med separat utvecklings- och testseed (sjuk/VAB, kompetensbortfall, behovsökning, samtidiga störningar); jämför heuristik, CP-SAT och hybrid vid samma tidsbudget.
 4. Koppla Holly till underlaget när användaren har beslutat hur, och vikariebokning (färdplanen punkt 24).

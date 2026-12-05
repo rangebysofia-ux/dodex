@@ -57,19 +57,31 @@ function srKropp() {
 const srAntalHandelser = () => { const h = SR.handelser; return h.franvaro.length + h.vakanser.length + h.behov.length + h.las.pass.length + h.las.dagar.length + h.las.personer.length; };
 
 async function srForhandsvisa() {
-  try { SR.forhand = await api("POST", `enheter/${SR.eid}/smart-repair/forhandsvisa`, srKropp()); SR.fel = null; }
-  catch (e) { SR.forhand = null; SR.fel = e.message; }
+  const lage = SR;
+  const revision = Symbol();
+  lage.forhandsrevision = revision;
+  lage.laddar = true;
+  try {
+    const svar = await api("POST", `enheter/${lage.eid}/smart-repair/forhandsvisa`, srKropp());
+    if (lage.forhandsrevision === revision) { lage.forhand = svar; lage.fel = null; }
+  } catch (e) {
+    if (lage.forhandsrevision === revision) { lage.forhand = null; lage.fel = e.message; }
+  } finally {
+    if (lage.forhandsrevision === revision) lage.laddar = false;
+  }
+  return SR === lage && lage.forhandsrevision === revision && st.vy === "smartrepair";
+
 }
 
 // ---------------------------------------------------------------- sidan
 async function visaSmartRepair(id, oid) {
   st.vy = "smartrepair";
+  const akt = await api("GET", `enheter/${id}/${SR_MILJO.server ? "smart-repair/grundscheman" : "aktiveringar"}`);
   await laddaEnhet(id);
   ritaMeny();
   sokvag([["Enheter", "#/"], [st.enhet.namn, `#/e/${id}/oversikt`], ["Smart Repair"]]);
   if (!SR || SR.eid !== id) SR = srNyttLage(id);
   if (st.indata?.timkostnad_kr && !SR.inst.timkostnad_kr) SR.inst.timkostnad_kr = st.indata.timkostnad_kr;
-  const akt = await api("GET", `enheter/${id}/aktiveringar`);
   SR.aktiveringar = akt;
   if (akt.length) {
     const forsta = akt.map(a => a.fran_datum).sort()[0];
@@ -77,7 +89,13 @@ async function visaSmartRepair(id, oid) {
   }
   SR.historik = await api("GET", `enheter/${id}/smart-repair`).catch(() => []);
   if (oid) {
-    SR.omp = await api("GET", `smart-repair/${oid}`);
+    const omplanering = await api("GET", `smart-repair/${oid}`);
+    if (String(omplanering.enhet_id ?? omplanering.enhet) !== String(id)) throw new Error("Omplaneringen tillhör en annan enhet.");
+    SR.omp = omplanering;
+    SR.forhand = null;
+    SR.fel = null;
+    SR.vald = { profil: "stabilitet" };
+    srValjBasta();
     SR.fran = SR.omp.fran; SR.till = SR.omp.till;
     SR.handelser = JSON.parse(JSON.stringify(SR.omp.handelser));
     SR.inst = { ...SR.inst, ...SR.omp.installningar };
@@ -85,7 +103,7 @@ async function visaSmartRepair(id, oid) {
     if (SR.omp.status === "i kö" || SR.omp.status === "kör") srPolla(oid);
   } else if (akt.length) {
     SR.omp = null;
-    await srForhandsvisa();
+    if (!await srForhandsvisa()) return;
   }
   srRita();
 }
@@ -123,14 +141,19 @@ function srRita() {
   h += `<section class="kort sr-period"><div class="sr-periodrad">
       <div><label for="sr-fran">Från</label><input type="date" id="sr-fran" value="${SR.fran}" ${o ? "disabled" : ""}></div>
       <div><label for="sr-till">Till</label><input type="date" id="sr-till" value="${SR.till}" ${o ? "disabled" : ""}></div>
-      <div class="sr-grund"><span class="dampad liten">Grundschema</span><b>${esc(srGrundText())}</b></div>
+      ${srGrundval()}
       <div class="sr-knappar">${o ? `<button data-sr="ny">${IKON.penna} Ny omplanering</button>` : ""}
-        ${!o ? `<button class="guld" data-sr="optimera" ${SR.fel ? "disabled" : ""}>${IKON.spela} Optimera</button>` : ""}</div></div>
+        ${!o ? `<button class="guld" data-sr="optimera" ${SR.fel || SR.laddar || !SR.forhand ? "disabled" : ""}>${IKON.spela} Optimera</button>` : ""}</div></div>
       ${SR.fel ? `<div class="banner dalig" style="margin-top:12px">${IKON.stopp}<div><strong>Kan inte planera om</strong>${esc(SR.fel)}</div></div>` : ""}
       ${o?.status === "fel" ? `<div class="banner dalig" style="margin-top:12px">${IKON.stopp}<div><strong>Beräkningen misslyckades</strong>${esc(o.fel || "")}</div></div>` : ""}
       ${rakna ? `<div class="banner info" style="margin-top:12px"><span class="spinner"></span><div><strong id="sr-steg">${esc(o.steg || "Optimerar …")}</strong>Lösaren prövar alla alternativ med samma hårda regler. Det tar oftast några sekunder.</div></div>` : ""}
     </section>`;
-  if (!srUnderlag()) { vy().innerHTML = h + srHistorik(); srBind(); return; }
+  if (SR.laddar) h += `<p class="dampad" role="status">Uppdaterar schemat …</p>`;
+  if (SR.laddar || !srUnderlag()) {
+    vy().innerHTML = h + (!SR.laddar && !o && srAntalHandelser() ? srStorningskort() : "") + srHistorik();
+    srBind();
+    return;
+  }
   if (o?.status === "klar") h += srAlternativkort();
   h += `<div class="sr-layout"><div class="sr-huvud">${srSchemakort()}${srKapacitetskort()}</div>
     <aside class="sr-sida">${o ? srBeslutskort() : srStorningskort()}${o?.status === "klar" ? srKonsekvenskort() : srForeKort()}</aside></div>`;
@@ -142,13 +165,22 @@ function srRita() {
 
 function srRubrik() {
   return `<section class="kort">${SR_MILJO.tillbaka ? SR_MILJO.tillbaka(SR.eid) : ""}<div class="rubrikrad"><div style="display:block"><h1>Smart Repair</h1>
-    <p class="dampad" style="margin:6px 0 0">Planera om ett godkänt schema när någon är frånvarande eller behovet ändras. Motorn föreslår alternativ som alltid håller dygnsvila, veckovila och arbetstidsgränser. Ingenting ändras förrän du godkänner.</p>
+    <p class="dampad" style="margin:6px 0 0">Planera om ett godkänt schema när någon är frånvarande eller behovet ändras. Jämför lösarens förslag innan du godkänner en faktisk planering.</p>
     ${SR_MILJO.not ? `<p class="dampad liten" style="margin:6px 0 0">${SR_MILJO.not}</p>` : ""}</div></div></section>`;
 }
 
-function srGrundText() {
-  const a = (SR.aktiveringar || []).filter(x => x.fran_datum <= SR.fran).sort((x, y) => y.fran_datum.localeCompare(x.fran_datum))[0] || SR.aktiveringar?.[0];
-  return a ? `${a.korning_namn} (från ${a.fran_datum})` : "–";
+function srGrundval() {
+  // Vid flera aktiveringar på samma datum gäller den senaste.
+  const akt = [...SR.aktiveringar].sort((a, b) => b.fran_datum.localeCompare(a.fran_datum) || Number(b.id) - Number(a.id))
+    .filter((a, i, alla) => !i || a.fran_datum !== alla[i - 1].fran_datum);
+  const aktuell = akt.find(a => a.fran_datum <= SR.fran);
+  const byte = akt.some(a => a.fran_datum > SR.fran && a.fran_datum <= SR.till);
+  if (SR.omp) return "";
+  return `<div class="sr-grund"><label for="sr-grundschema">Grundschema</label>
+    <select id="sr-grundschema">
+      <option value="" disabled ${aktuell ? "" : "selected"}>Välj aktiverat schema</option>
+      ${akt.map(a => `<option value="${a.fran_datum}" ${a === aktuell ? "selected" : ""}>${esc(a.korning_namn)} · ${a.fran_datum}</option>`).join("")}
+    </select>${byte ? '<small class="dampad">Perioden omfattar ett byte av grundschema.</small>' : ""}</div>`;
 }
 
 // ---------------------------------------------------------------- schemat
@@ -170,7 +202,7 @@ function srSchemakort() {
   const chip = (sid, extra = "") => {
     const m = meta[sid], andrad = efter && plan[sid] !== fore[sid], r = raster[sid];
     const tips = `${SR_DELAR[m.dygnsdel] || m.dygnsdel} ${srKl(m.start)}–${srKl(m.slut)}${r ? ` · rast ${srKl(r.start)}–${srKl(r.slut)}` : m.rast ? ` · rast ${m.rast} min` : ""}${m.sommartid ? ` · ${m.sommartid > 0 ? "en timme längre" : "en timme kortare"} (sommartid)` : ""}${m.ob_kr ? ` · OB ${srKr(m.ob_kr)}` : ""}${andrad ? ` · före: ${fore[sid] || "vakant"}` : ""}${m.last ? " · låst" : ""}${m.ursprung === "faktisk" ? " · faktisk planering" : ""}`;
-    return `<button class="sr-pass ${m.dygnsdel || ""}${andrad ? " andrad" : ""}${m.last ? " last" : ""} ${extra}" data-sr="pass" data-sid="${esc(sid)}" data-tips="${esc(tips)}" ${kan ? "" : "tabindex=\"-1\""}>
+    return `<button class="sr-pass ${m.dygnsdel || ""}${andrad ? " andrad" : ""}${m.last ? " last" : ""} ${extra}" data-sr="pass" data-sid="${esc(sid)}" data-tips="${esc(tips)}" aria-label="${esc(tips)}">
       ${m.last ? `<i class="sr-las">${IKON.las}</i>` : ""}<span>${srKl(m.start)}–${srKl(m.slut)}</span>${andrad ? `<em>${fore[sid] ? "från " + esc(fore[sid]) : m.franvaro && m.grund ? "ersätter " + esc(m.grund) : "täcker vakans"}</em>` : ""}</button>`;
   };
   let rader = "";
@@ -182,7 +214,7 @@ function srSchemakort() {
       let c = (per[k] || []).sort().map(s => chip(s)).join("");
       for (const x of ext[k] || []) c += `<span class="sr-pass extern" data-tips="${esc(`Pass i annan enhet ${srKl(x.start)}–${srKl(x.slut)}. Räknas i vila och arbetstid, flyttas inte.`)}"><span>${srKl(x.start)}–${srKl(x.slut)}</span><em>annan enhet</em></span>`;
       for (const s of franv[k] || []) if (!(per[k] || []).includes(s)) c += `<button class="sr-pass franvaro" data-sr="pass" data-sid="${esc(s)}" data-tips="${esc(`${SR_ORSAK[meta[s].franvaro] || (meta[s].franvaro === "vakans" ? "Vakant" : "Vakant tjänst")} · ${srKl(meta[s].start)}–${srKl(meta[s].slut)}`)}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>${esc(SR_ORSAK[meta[s].franvaro] || "Vakant")}</em></button>`;
-      if (efter) for (const s of borta[k] || []) if (!meta[s].franvaro) c += `<span class="sr-pass bort" data-tips="Passet gick till ${esc(plan[s] || "ingen (vakant)")}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>→ ${esc(plan[s] || "vakant")}</em></span>`;
+      if (efter) for (const s of borta[k] || []) if (!meta[s].franvaro) c += `<span class="sr-pass bort andrad" data-tips="Passet gick till ${esc(plan[s] || "ingen (vakant)")}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>→ ${esc(plan[s] || "vakant")}</em></span>`;
       rader += `<td class="${srHelg(ds) ? "helg" : ""}${lastaDagar.has(ds) ? " lastdag" : ""}">${c}</td>`;
     }
     rader += "</tr>";
@@ -191,7 +223,7 @@ function srSchemakort() {
   rader += `<tr class="vakrad"><th scope="row"><span class="sr-person"><b>Vakant</b><small>obemannat behov</small></span></th>`;
   for (const ds of dagar) {
     const v = Object.keys(meta).filter(s => meta[s].datum === ds && meta[s].i_period && !plan[s] && !meta[s].valfri).sort();
-    rader += `<td class="${srHelg(ds) ? "helg" : ""}">${v.map(s => `<button class="sr-pass vakant ${meta[s].dygnsdel}" data-sr="vakant" data-sid="${esc(s)}" data-tips="${esc(`${SR_DELAR[meta[s].dygnsdel]} ${srKl(meta[s].start)}–${srKl(meta[s].slut)} · ${meta[s].ursprung === "behovsokning" ? "ökat behov" : "vakant"}${meta[s].kompetens ? " · kräver " + meta[s].kompetens : ""}`)}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>${SR_DELAR[meta[s].dygnsdel]}</em></button>`).join("")}</td>`;
+    rader += `<td class="${srHelg(ds) ? "helg" : ""}">${v.map(s => `<button class="sr-pass vakant ${meta[s].dygnsdel}${efter && plan[s] !== fore[s] ? " andrad" : ""}" data-sr="vakant" data-sid="${esc(s)}" data-tips="${esc(`${SR_DELAR[meta[s].dygnsdel]} ${srKl(meta[s].start)}–${srKl(meta[s].slut)} · ${meta[s].ursprung === "behovsokning" ? "ökat behov" : "vakant"}${meta[s].kompetens ? " · kräver " + meta[s].kompetens : ""}`)}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>${SR_DELAR[meta[s].dygnsdel]}</em></button>`).join("")}</td>`;
   }
   rader += "</tr>";
   const huvud = dagar.map(ds => { const d = new Date(ds + "T12:00");
@@ -209,7 +241,7 @@ function srKapacitetskort() {
   const u = srUnderlag(), dagar = srDagar(u.fran, u.till);
   const per = Object.fromEntries(rader.map(r => [r.datum + "|" + r.dygnsdel, r]));
   const cell = r => { if (!r) return `<td></td>`; const k = r.diff < 0 ? "under" : r.diff > 0 ? "over" : "ok";
-    return `<td class="${k}" data-tips="${esc(`${SR_DELAR[r.dygnsdel]} ${r.datum}: behov ${r.behov}${r.behov !== r.ordinarie_behov ? ` (ordinarie ${r.ordinarie_behov})` : ""}, i tjänst ${r.bemannade}`)}">${r.diff > 0 ? "+" + r.diff : r.diff < 0 ? "−" + (-r.diff) : "✓"}</td>`; };
+    return `<td class="${k}" data-tips="${esc(`${SR_DELAR[r.dygnsdel]} ${r.datum}: behov ${r.behov}${r.behov !== r.ordinarie_behov ? ` (ordinarie ${r.ordinarie_behov})` : ""}, i tjänst ${r.bemannade}`)}">${r.diff > 0 ? "+" + r.diff : r.diff < 0 ? "−" + (-r.diff) : "✓"}<small>${r.bemannade}/${r.behov}</small></td>`; };
   const huvud = dagar.map(ds => { const d = new Date(ds + "T12:00"); return `<th class="${srHelg(ds) ? "helg" : ""}">${SR_DAG[d.getDay()]}<br>${d.getDate()}</th>`; }).join("");
   const sum = (SR.visa === "efter" && a?.konsekvenser?.behov?.kapacitet) || (SR.omp?.utfall?.fore?.konsekvenser || SR.forhand?.fore?.konsekvenser)?.behov?.kapacitet || {};
   const chips = [["dag", "Dag"], ["kvall", "Kväll"], ["natt", "Natt"], ["helg", "Helg"]].map(([k, t]) => { const x = sum[k] || {};
@@ -283,8 +315,8 @@ function srAlternativkort() {
 }
 
 function srBevis(r) {
-  if (r.status === "OPTIMAL" || r.optimalitet === "bevisad") return `<span class="niva sr-bevisad" data-tips="Lösaren har bevisat att inget alternativ med samma regler är bättre i någon av målnivåerna.">Bevisat optimal</span>`;
-  if (r.status === "FEASIBLE" || r.optimalitet === "genomforbar") return `<span class="niva sr-genomforbar" data-tips="Lösningen håller alla hårda regler, men tidsgränsen räckte inte för att bevisa att den är bäst.">Genomförbar</span>`;
+  if (r.status === "OPTIMAL") return `<span class="niva sr-bevisad" data-tips="Lösaren har bevisat optimalt värde för varje steg i den valda målordningen.">Bevisat optimal</span>`;
+  if (r.status === "FEASIBLE") return `<span class="niva sr-genomforbar" data-tips="Lösningen håller alla hårda regler, men tidsgränsen räckte inte för att bevisa att den är bäst.">Genomförbar</span>`;
   return `<span class="niva sr-fel">${esc(r.status || "Ingen lösning")}</span>`;
 }
 
@@ -314,12 +346,18 @@ function srAvvikelser() {
 }
 
 function srVakanskort() {
-  const a = srAlternativ(); if (!a) return "";
+  const a = srAlternativ(); if (!a?.forslag) return "";
   const meta = SR.omp.utfall.underlag.meta, vak = (a.vakanser || []).filter(s => meta[s]?.i_period);
-  if (!vak.length) return `<section class="kort"><h2>Kvarvarande vakanser</h2><div class="banner ok">${IKON.ok}<div><strong>Alla pass i behovet är bemannade</strong>Inga vakanser kvar i det valda alternativet.</div></div></section>`;
-  const bevisad = (a.steg || []).find(s => s.mal === "vakanser")?.bevisad ?? a.bevisad;
+  if (!vak.length) return `<section class="kort"><h2>Kvarvarande vakanser</h2><p>Alla pass i behovet är bemannade.</p></section>`;
+  const av = SR.omp.utfall.avvagning;
+  const bevisad = SR.vald.punkt != null
+    ? av?.lagsta_bevisad && av.lagsta_vakanser === a.antal_vakanser
+    : (a.steg || []).some(s => s.mal === "vakanser" && s.bevisad);
+  const lage = bevisad ? "Lösaren har bevisat att det här är det lägsta antalet vakanser."
+    : SR.vald.punkt != null && a.bevisad ? `Lösaren har bevisat det lägsta antalet vakanser vid högst ${a.budget} ändrade pass.`
+    : "Lägsta möjliga antal vakanser är ännu obevisat.";
   return `<section class="kort"><h2>Kvarvarande vakanser (${vak.length})</h2>
-    <p class="dampad liten">${bevisad ? "Lösaren har bevisat att det inte går att täcka fler pass utan att bryta en hård regel. Kedjor av byten är prövade." : (SR.omp?.utfall?.heuristik ? "Lättversionens sökning prövar byten i kedjor men kan inte bevisa att fler pass inte kan täckas. Webbtjänstens lösare kan bevisa det." : "Tidsgränsen räckte inte för att bevisa att fler pass inte kan täckas. Prova med längre tid per steg.")} Nedan: vad som hindrar varje kandidat att ta passet direkt.</p>
+    <p class="dampad liten">${lage} Öppna ett pass för att se vad som hindrar direkt tillsättning.</p>
     <ul class="sr-vaklista">${vak.sort((x, y) => meta[x].start.localeCompare(meta[y].start)).map(s => { const m = meta[s], hinder = (a.blockerande || {})[s] || [];
       return `<li><details><summary><b>${SR_DELAR[m.dygnsdel]} ${esc(m.datum)} ${srKl(m.start)}–${srKl(m.slut)}</b>${m.kompetens ? ` <span class="niva">kräver ${esc(m.kompetens)}</span>` : ""} <span class="dampad liten">${hinder.length} kandidater prövade</span></summary>
         <ul class="sr-hinder">${hinder.map(x => `<li><b>${esc(x.person)}</b>${x.regler.map(r => `<span class="niva sr-r-${r.kod.toLowerCase()}">${SR_REGEL[r.kod] || r.kod}</span> ${esc(r.text)}`).join(" ")}</li>`).join("") || "<li class='dampad'>Ingen i personalen kan arbeta den här dygnsdelen. Lägg till en vikarie.</li>"}</ul></details></li>`; }).join("")}</ul></section>`;
@@ -327,18 +365,16 @@ function srVakanskort() {
 
 function srAvvagningskort() {
   const av = SR.omp.utfall.avvagning; if (!av?.punkter?.length) return "";
-  if (av.punkter.length === 1) { const p = av.punkter[0];
-    return `<section class="kort"><h2>Avvägning: behovstäckning mot förändringar</h2><p class="dampad">Ingen avvägning behövs: ${p.antal_vakanser ? `${p.antal_vakanser} vakanser` : "alla vakanser täcks"} redan med minsta möjliga förändring (${p.andringar} ändrade pass, frånvarandes pass inräknade). ${srBevis(p)}</p></section>`; }
   const P = av.punkter, W = 520, H = 230, m = { v: 46, h: 16, t: 28, b: 38 };
   const maxA = Math.max(...P.map(p => p.andringar), 1), minA = Math.min(...P.map(p => p.andringar)), maxV = Math.max(...P.map(p => p.antal_vakanser), 1);
   const x = a => m.v + (maxA === minA ? 0.5 : (a - minA) / (maxA - minA)) * (W - m.v - m.h), y = v => m.t + (1 - v / maxV) * (H - m.t - m.b);
   const linje = P.map((p, i) => `${i ? "L" : "M"}${x(p.andringar).toFixed(1)},${y(p.antal_vakanser).toFixed(1)}`).join("");
   const prickar = P.map((p, i) => { const vald = SR.vald.punkt === i;
-    return `<g class="sr-punkt${vald ? " vald" : ""}" data-sr="punkt" data-i="${i}" tabindex="0" role="button" aria-label="${p.antal_vakanser} vakanser med ${p.andringar} ändringar">
+    return `<g class="sr-punkt${vald ? " vald" : ""}" data-sr="punkt" data-i="${i}" tabindex="0" role="button" aria-pressed="${vald}" aria-label="${p.antal_vakanser} vakanser med ${p.andringar} ändringar. ${p.bevisad ? "Bevisat optimal inom budgeten" : "Genomförbar"}">
       <circle cx="${x(p.andringar)}" cy="${y(p.antal_vakanser)}" r="${vald ? 9 : 7}"/><text x="${x(p.andringar)}" y="${y(p.antal_vakanser) - 13}" text-anchor="middle">${p.antal_vakanser}</text></g>`; }).join("");
   return `<section class="kort"><div class="rubrikrad"><h2 style="margin:0">Avvägning: behovstäckning mot förändringar</h2></div>
-    <p class="dampad liten">Varje punkt är det minsta antalet vakanser som går med högst så många ändrade pass (frånvarandes pass räknas alltid). ${P.every(p => p.bevisad) ? "Alla punkter är bevisat optimala." : "Punkter utan bevis är genomförbara men kanske inte bäst."} Tryck på en punkt för att se den.</p>
-    <svg class="sr-avvagning" viewBox="0 0 ${W} ${H}" role="img" aria-label="Avvägningskurva">
+    <p class="dampad liten">Välj en punkt för att jämföra vakanser och ändrade pass. Ändringar räknas från planeringen före störningarna. ${P.every(p => p.bevisad) ? "Punkterna är bevisat optimala inom sina respektive ändringsbudgetar." : "Genomförbara punkter kan förbättras."}</p>
+    <svg class="sr-avvagning" viewBox="0 0 ${W} ${H}" role="group" aria-label="Avvägningskurva">
       <line x1="${m.v}" y1="${H - m.b}" x2="${W - m.h}" y2="${H - m.b}" class="axel"/><line x1="${m.v}" y1="${m.t}" x2="${m.v}" y2="${H - m.b}" class="axel"/>
       <text x="${(W + m.v) / 2}" y="${H - 8}" text-anchor="middle" class="etikett">Ändrade pass (${minA}–${maxA})</text>
       <text x="14" y="${(H - m.b + m.t) / 2}" text-anchor="middle" class="etikett" transform="rotate(-90 14 ${(H - m.b + m.t) / 2})">Vakanser</text>
@@ -383,9 +419,10 @@ function srPanel(innehall) {
   srStangPanel();
   const el = document.createElement("div");
   el.id = "sr-panel"; el.className = "redpanel"; el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Pass och planeringsändringar");
   el.innerHTML = `<div class="rubrikrad" style="margin-bottom:8px">${innehall.rubrik}<button class="liten" data-sr="stang" aria-label="Stäng">✕</button></div>${innehall.html}`;
   document.body.appendChild(el);
-  el.querySelector("select, input, button:not([data-sr=stang])")?.focus();
+  (el.querySelector("select, input, button:not([data-sr=stang])") || el.querySelector("button"))?.focus();
 }
 function srStangPanel() { document.getElementById("sr-panel")?.remove(); }
 const srOrsakVal = (id, utan = []) => `<select id="${id}">${Object.entries(SR_ORSAK).filter(([k]) => !utan.includes(k)).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>`;
@@ -428,7 +465,12 @@ function srDagPanel(ds) {
 }
 
 // ---------------------------------------------------------------- händelser
-async function srUppdatera() { srStangPanel(); await srForhandsvisa(); srRita(); }
+async function srUppdatera() {
+  srStangPanel();
+  const laddning = srForhandsvisa();
+  srRita();
+  if (await laddning) srRita();
+}
 const srVaxla = (lista, v) => { const i = lista.indexOf(v); if (i >= 0) lista.splice(i, 1); else lista.push(v); };
 
 document.addEventListener("click", async e => {
@@ -438,13 +480,20 @@ document.addEventListener("click", async e => {
   try {
     switch (g) {
       case "stang": return srStangPanel();
-      case "pass": if (!SR.omp) srPassPanel(el.dataset.sid); return;
+      case "pass":
+        if (!SR.omp) srPassPanel(el.dataset.sid);
+        else if (el.dataset.tips) srPanel({ rubrik: "<h2>Passdetaljer</h2>", html: `<p>${esc(el.dataset.tips)}</p>` });
+        return;
       case "vakant": return;
       case "person": if (!SR.omp) srPersonPanel(el.dataset.pid); return;
       case "dag": if (!SR.omp) srDagPanel(el.dataset.ds); return;
       case "visa": SR.visa = el.dataset.v; return srRita();
       case "valj": SR.vald = { profil: el.dataset.profil }; SR.visa = "efter"; return srRita();
-      case "punkt": SR.vald = { punkt: +el.dataset.i }; SR.visa = "efter"; return srRita();
+      case "punkt":
+        SR.vald = { punkt: +el.dataset.i }; SR.visa = "efter";
+        srRita();
+        $(`.sr-punkt[data-i="${SR.vald.punkt}"]`)?.focus();
+        return;
       case "franvaro-pass": h.franvaro.push({ pass_id: el.dataset.sid, orsak: $("#sr-orsak").value }); return srUppdatera();
       case "franvaro-dag": { const m = srUnderlag().meta[el.dataset.sid]; h.franvaro.push({ person: m.grund, fran: m.datum, till: m.datum, orsak: $("#sr-orsak").value }); return srUppdatera(); }
       case "franvaro-person": { const f = $("#sr-pf").value, t = $("#sr-pt").value;
@@ -498,15 +547,29 @@ function srBind() {
   const andraPeriod = async () => {
     if (!f.value || !t.value) return;
     if (t.value < f.value) return meddela("Slutdatum är före startdatum.");
+    const meta = srUnderlag()?.meta || {};
     SR.fran = f.value; SR.till = t.value;
-    // händelser som hamnar utanför perioden tas bort
     const h = SR.handelser, inne = d => d >= SR.fran && d <= SR.till;
-    h.franvaro = h.franvaro.filter(x => x.pass_id || (inne(x.fran) && inne(x.till)));
-    h.behov = h.behov.filter(x => inne(x.datum)); h.las.dagar = h.las.dagar.filter(inne);
+    const passInne = sid => inne(meta[sid]?.datum);
+    h.franvaro = h.franvaro.filter(x => x.pass_id ? passInne(x.pass_id) : (inne(x.fran) && inne(x.till)));
+    h.vakanser = h.vakanser.filter(x => !x.pass_id || passInne(x.pass_id));
+    h.behov = h.behov.filter(x => inne(x.datum));
+    h.las.dagar = h.las.dagar.filter(inne);
+    h.las.pass = h.las.pass.filter(passInne);
     await srUppdatera();
   };
   if (f) f.onchange = andraPeriod;
   if (t) t.onchange = andraPeriod;
+  const grund = $("#sr-grundschema");
+  if (grund) grund.onchange = () => {
+    if (srAntalHandelser() && !confirm("Byta grundschema och rensa registrerade störningar och låsningar?")) return srRita();
+    const sista = new Date(grund.value + "T12:00");
+    sista.setDate(sista.getDate() + 6);
+    SR.fran = grund.value;
+    SR.till = srIso(sista);
+    SR.handelser = srNyttLage(SR.eid).handelser;
+    return srUppdatera();
+  };
   const vf = $("#sr-vikform");
   if (vf) vf.onsubmit = async e => {
     e.preventDefault();

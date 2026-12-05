@@ -359,9 +359,34 @@ class EnhetIn(BaseModel):
     farg: Optional[str] = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")  # enhetens egen färg, annars verksamhetens
 
 
+def _tillatna_enheter(session):
+    if session["roll"] == "chef" or not session["anvandare"]:
+        return []
+    return db.anvandarens_enheter(session["anvandare"])
+
+
+def _behorig(request: Request, eid: int):
+    s = inloggad(request)
+    tillatna = _tillatna_enheter(s)
+    if tillatna and eid not in tillatna:
+        raise HTTPException(403, "Ditt konto har inte behörighet till den här enheten.")
+    if not db.enhet(eid):
+        raise HTTPException(404, "Enheten finns inte.")
+    return s
+
+
+def _behorig_korning(request: Request, kid: int):
+    inloggad(request)
+    enhet_id = db.korningens_enhet(kid)
+    if enhet_id is None:
+        raise HTTPException(404, "Körningen finns inte.")
+    return _behorig(request, enhet_id)
+
+
 @app.get("/api/enheter", dependencies=[Depends(inloggad)])
-def lista_enheter():
-    return db.enheter()
+def lista_enheter(request: Request):
+    tillatna = _tillatna_enheter(inloggad(request))
+    return [e for e in db.enheter() if not tillatna or e["id"] in tillatna]
 
 
 @app.post("/api/enheter", dependencies=[Depends(inloggad)], status_code=201)
@@ -369,7 +394,7 @@ def ny_enhet(e: EnhetIn):
     return {"id": db.skapa_enhet(e.namn.strip() or "Ny enhet", e.indata, e.org, e.farg)}
 
 
-@app.get("/api/enheter/{eid}", dependencies=[Depends(inloggad)])
+@app.get("/api/enheter/{eid}", dependencies=[Depends(_behorig)])
 def hamta_enhet(eid: int):
     e = db.enhet(eid)
     if not e:
@@ -382,7 +407,7 @@ def hamta_enhet(eid: int):
     return e
 
 
-@app.put("/api/enheter/{eid}", dependencies=[Depends(inloggad)])
+@app.put("/api/enheter/{eid}", dependencies=[Depends(_behorig)])
 def spara_enhet(eid: int, e: EnhetIn):
     if not db.spara_enhet(eid, e.namn.strip() or "Namnlös enhet", e.indata, *(() if "org" not in e.model_fields_set else (e.org,))):
         raise HTTPException(404, "Enheten finns inte.")
@@ -486,7 +511,7 @@ class FlyttaIn(BaseModel):
     org: Optional[str] = None
 
 
-@app.post("/api/enheter/{eid}/flytta", dependencies=[Depends(inloggad)])
+@app.post("/api/enheter/{eid}/flytta", dependencies=[Depends(_behorig)])
 def flytta_enhet(eid: int, f: FlyttaIn):
     if not db.flytta_enhet(eid, f.org):
         raise HTTPException(404, "Enheten finns inte.")
@@ -497,14 +522,14 @@ class FargIn(BaseModel):
     farg: Optional[str] = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")  # None = verksamhetens färg
 
 
-@app.post("/api/enheter/{eid}/farg", dependencies=[Depends(inloggad)])
+@app.post("/api/enheter/{eid}/farg", dependencies=[Depends(_behorig)])
 def farga_enhet(eid: int, f: FargIn):
     if not db.farga_enhet(eid, f.farg):
         raise HTTPException(404, "Enheten finns inte.")
     return {"ok": True}
 
 
-@app.delete("/api/enheter/{eid}", dependencies=[Depends(inloggad)])
+@app.delete("/api/enheter/{eid}", dependencies=[Depends(_behorig)])
 def radera_enhet(eid: int):
     if not db.ta_bort_enhet(eid):
         raise HTTPException(404, "Enheten finns inte.")
@@ -546,7 +571,7 @@ class KorningIn(BaseModel):
 PROFILNAMN = {"medarbetare": "Medarbetarstyrt", "verksamhet": "Verksamhetsstyrt", "ekonomi": "Ekonomistyrt"}
 
 
-@app.post("/api/enheter/{eid}/korningar", dependencies=[Depends(inloggad)], status_code=202)
+@app.post("/api/enheter/{eid}/korningar", dependencies=[Depends(_behorig)], status_code=202)
 def ny_korning(eid: int, k: KorningIn):
     e = db.enhet(eid)
     if not e:
@@ -568,12 +593,12 @@ def ny_korning(eid: int, k: KorningIn):
     return {"id": kid}
 
 
-@app.get("/api/enheter/{eid}/korningar", dependencies=[Depends(inloggad)])
+@app.get("/api/enheter/{eid}/korningar", dependencies=[Depends(_behorig)])
 def lista_korningar(eid: int):
     return db.korningar(eid)
 
 
-@app.get("/api/korningar/{kid}", dependencies=[Depends(inloggad)])
+@app.get("/api/korningar/{kid}", dependencies=[Depends(_behorig_korning)])
 def hamta_korning(kid: int):
     k = db.korning(kid)
     if not k:
@@ -582,7 +607,7 @@ def hamta_korning(kid: int):
     return k
 
 
-@app.delete("/api/korningar/{kid}", dependencies=[Depends(inloggad)])
+@app.delete("/api/korningar/{kid}", dependencies=[Depends(_behorig_korning)])
 def radera_korning(kid: int):
     if db.aktivering_for(kid):
         raise HTTPException(409, "Ett godkänt schema är låst och kan inte tas bort.")
@@ -601,7 +626,7 @@ class AktiveraIn(BaseModel):
 def aktivera_korning(kid: int, a: AktiveraIn, request: Request):
     """Ett schema godkänns och aktiveras från en måndag och låses (docs/godkant-schema.md). Alla inloggade får
     godkänna, om inte SCHEMA_GODKANNARE=chef."""
-    s = inloggad(request)
+    s = _behorig_korning(request, kid)
     if not _far_godkanna(s):
         raise HTTPException(403, "Bara en chef kan godkänna scheman här. Logga in med ett chefskonto.")
     k = db.korning(kid)
@@ -621,7 +646,7 @@ def aktivera_korning(kid: int, a: AktiveraIn, request: Request):
     return db.aktivering_for(kid)
 
 
-@app.get("/api/enheter/{eid}/aktiveringar", dependencies=[Depends(inloggad)])
+@app.get("/api/enheter/{eid}/aktiveringar", dependencies=[Depends(_behorig)])
 def lista_aktiveringar(eid: int):
     return db.aktiveringar(eid)
 
@@ -640,7 +665,7 @@ def _klar(kid):
     return k
 
 
-@app.post("/api/enheter/{eid}/manuell", dependencies=[Depends(inloggad)], status_code=201)
+@app.post("/api/enheter/{eid}/manuell", dependencies=[Depends(_behorig)], status_code=201)
 def manuell_korning(eid: int):
     """Ett tomt schema som användaren lägger själv. Passen räknas om och granskas när de läggs till."""
     e = db.enhet(eid)
@@ -668,7 +693,7 @@ class ImporteradKorningIn(BaseModel):
     forvantade_vakanser: Optional[float] = None
 
 
-@app.post("/api/enheter/{eid}/importerad-korning", dependencies=[Depends(inloggad)], status_code=201)
+@app.post("/api/enheter/{eid}/importerad-korning", dependencies=[Depends(_behorig)], status_code=201)
 def importerad_korning(eid: int, k: ImporteradKorningIn):
     """Ett schema från en enhetsfil (docs/enhetsfil.md). Det granskas om här; filens egen granskning används inte."""
     if not db.enhet(eid):
@@ -691,7 +716,7 @@ class JusteraIn(BaseModel):
     spara: bool = False
 
 
-@app.post("/api/korningar/{kid}/justera", dependencies=[Depends(inloggad)])
+@app.post("/api/korningar/{kid}/justera", dependencies=[Depends(_behorig_korning)])
 def justera_korning(kid: int, j: JusteraIn):
     """Räkna om ett handjusterat schema. Med spara=true blir det en ny körning; den gamla finns kvar."""
     k = db.korning(kid)
@@ -711,7 +736,7 @@ def justera_korning(kid: int, j: JusteraIn):
     return {"id": ny}
 
 
-@app.get("/api/korningar/{kid}/excel", dependencies=[Depends(inloggad)])
+@app.get("/api/korningar/{kid}/excel", dependencies=[Depends(_behorig_korning)])
 def excel(kid: int):
     k = _klar(kid)
     return Response(export.excel(k["resultat"], k.get("granskning"), k.get("indata")),
@@ -719,7 +744,7 @@ def excel(kid: int):
                     headers={"Content-Disposition": f'attachment; filename="{_filnamn(k, "xlsx")}"'})
 
 
-@app.get("/api/korningar/{kid}/pdf", dependencies=[Depends(inloggad)])
+@app.get("/api/korningar/{kid}/pdf", dependencies=[Depends(_behorig_korning)])
 def pdf(kid: int):
     k = _klar(kid)
     return Response(export.pdf(k["resultat"], k.get("granskning"), k.get("indata")), media_type="application/pdf",
@@ -779,7 +804,7 @@ def _kor_scenario(aid: str, i: int, tid_s: float):
         a["ordning"] = analysmotor.rangordna(a["scenarier"])
 
 
-@app.post("/api/enheter/{eid}/analys", dependencies=[Depends(inloggad)], status_code=202)
+@app.post("/api/enheter/{eid}/analys", dependencies=[Depends(_behorig)], status_code=202)
 def ny_analys(eid: int, inn: AnalysIn):
     e = db.enhet(eid)
     if not e:
@@ -810,10 +835,11 @@ def ny_analys(eid: int, inn: AnalysIn):
 
 
 @app.get("/api/analys/{aid}", dependencies=[Depends(inloggad)])
-def hamta_analys(aid: str):
+def hamta_analys(aid: str, request: Request):
     a = ANALYSER.get(aid)
     if not a:
         raise HTTPException(404, "Analysen finns inte längre. Gör en ny.")
+    _behorig(request, a["enhet_id"])
     return a
 
 
@@ -822,11 +848,12 @@ class AnvandIn(BaseModel):
 
 
 @app.post("/api/analys/{aid}/anvand", dependencies=[Depends(inloggad)], status_code=201)
-def anvand_forslag(aid: str, inn: AnvandIn):
+def anvand_forslag(aid: str, inn: AnvandIn, request: Request):
     """Spara ett förslag som en ny enhet, med det lagda schemat som första körning."""
     a = ANALYSER.get(aid)
     if not a or not 0 <= inn.index < len(a["scenarier"]):
         raise HTTPException(404, "Förslaget finns inte längre.")
+    _behorig(request, a["enhet_id"])
     s, e = a["scenarier"][inn.index], db.enhet(a["enhet_id"])
     namn = f"{e['namn'] if e else 'Enhet'} – {s['namn']}"
     indata = copy.deepcopy(s["indata"])
@@ -962,18 +989,6 @@ class RepairIn(BaseModel):
     avvagning: bool = True
 
 
-def _behorig(request: Request, eid: int):
-    """Inloggad och behörig för enheten (enhetsavgränsning). Ger sessionen."""
-    s = inloggad(request)
-    if not db.enhet(eid):
-        raise HTTPException(404, "Enheten finns inte.")
-    if s["roll"] != "chef" and s["anvandare"]:
-        tillatna = db.anvandarens_enheter(s["anvandare"])
-        if tillatna and eid not in tillatna:
-            raise HTTPException(403, "Ditt konto har inte behörighet till den här enheten.")
-    return s
-
-
 def _vem(s):
     return s["anvandare"] or ("gemensamt lösenord" if _kravs() else "lokalt")
 
@@ -1013,7 +1028,7 @@ def _historik(eid, utom=None):
     return ut
 
 
-def _externa(eid, indata, fran, till, utom=None):
+def _externa(eid, indata, fran, till, manader):
     """Pass som enhetens medarbetare har i andra enheter, kopplade med samma anställnings-id (`anstallning`).
 
     Grundschemat och godkända omplaneringar i de andra enheterna. Ger {person: [pass]} med lokala tider.
@@ -1023,8 +1038,10 @@ def _externa(eid, indata, fran, till, utom=None):
     if not koppling:
         return {}
     ut = defaultdict(list)
-    h0 = fran - timedelta(days=fran.weekday() + 7)
-    h1 = till + timedelta(days=(6 - till.weekday()) + 8)
+    h0, h1, perioder = omplanering.arbetstidsperioder(fran, till, manader)
+    perioder = [(a, b) for typ, a, b in perioder if typ == "berakningsperiod"]
+    start = min([h0 - timedelta(days=1), *(a for a, _ in perioder)])
+    slut = max([h1, *(b for _, b in perioder)])
     for e in db.enheter():
         if e["id"] == eid:
             continue
@@ -1038,13 +1055,13 @@ def _externa(eid, indata, fran, till, utom=None):
             continue
         korningar = {a["korning_id"]: db.korning(a["korning_id"]) for a in akt}
         historik = _historik(e["id"])
-        try:
-            pass_ = omplanering.daterad_plan(akt, korningar, h0, h1, historik)
-        except Exception:
-            continue
-        for x in pass_:
-            if x["person"] in ihop:
-                ut[ihop[x["person"]]].append({**x, "enhet": "annan enhet"})
+        fran_dag = start
+        while fran_dag < slut:
+            till_dag = min(slut, fran_dag + timedelta(days=366))
+            for x in omplanering.daterad_plan(akt, korningar, fran_dag, till_dag, historik):
+                if x["person"] in ihop:
+                    ut[ihop[x["person"]]].append({**x, "enhet": "annan enhet"})
+            fran_dag = till_dag
     return dict(ut)
 
 
@@ -1057,9 +1074,27 @@ def _underlag(eid, fran, till, handelser, inst):
     fran_k = (fran - timedelta(days=21)).isoformat()
     till_k = (till + timedelta(days=21)).isoformat()
     godkanda = _godkanda_som_kontext(eid, fran_k, till_k)
+    if till < fran or (till - fran).days >= omplanering.MAX_DAGAR:
+        # Låt adaptern ge det ordinarie felmeddelandet före utökade datumläsningar.
+        omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst)
+    manader = inst.get("berakningsperiod_manader") or omplanering.STANDARD["berakningsperiod_manader"]
     u = omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst, godkanda=godkanda,
-                         historik=_historik(eid), externa=_externa(eid, e["indata"], fran, till))
+                         historik=_historik(eid), externa=_externa(eid, e["indata"], fran, till, manader))
     return u, [g["id"] for g in godkanda]
+
+
+def _omplaneringsbas(o):
+    u, godk = _underlag(o["enhet_id"], date.fromisoformat(o["fran"]), date.fromisoformat(o["till"]),
+                         o["handelser"], o["installningar"])
+    # Även fasta pass från andra enheter och längre arbetstidsperioder ingår i modellen.
+    revision = hashlib.sha256(json.dumps([u, godk], sort_keys=True).encode()).hexdigest()
+    return u, godk, revision
+
+
+@app.get("/api/enheter/{eid}/smart-repair/grundscheman")
+def smart_repair_grundscheman(eid: int, request: Request):
+    _behorig(request, eid)
+    return db.aktiveringar(eid)
 
 
 def _kor_omplanering(oid: int, profiler, tid_s, vikter, avvagning):
@@ -1068,12 +1103,13 @@ def _kor_omplanering(oid: int, profiler, tid_s, vikter, avvagning):
         return
     db.uppdatera_omplanering(oid, status="kör", steg="Bygger underlag")
     try:
-        u, godk = _underlag(o["enhet_id"], date.fromisoformat(o["fran"]), date.fromisoformat(o["till"]),
-                            o["handelser"], o["installningar"])
+        with db.omplaneringsunderlag():
+            u, godk, revision = _omplaneringsbas(o)
         db.uppdatera_omplanering(oid, steg="Optimerar")
         utfall = omplanering.optimera(u, tuple(profiler), tid_s, vikter, avvagning)
         utfall["underlag"] = omplanering.vy(u)
         utfall["bas_godkanda"] = godk
+        utfall["bas_revision"] = revision
         db.uppdatera_omplanering(oid, status="klar", steg=None, utfall=utfall)
         db.logga("omplanering_beraknad", enhet_id=o["enhet_id"], objekt=f"omplanering:{oid}",
                  detaljer={p: {"status": r.get("status"), "vakanser": len(r.get("vakanser") or [])}
@@ -1124,6 +1160,7 @@ def smart_repair_lista(eid: int, request: Request):
 
 
 def _omplanering(oid: int, request: Request):
+    inloggad(request)
     o = db.omplanering(oid)
     if not o:
         raise HTTPException(404, "Omplaneringen finns inte.")
@@ -1147,32 +1184,33 @@ class BeslutIn(BaseModel):
 @app.post("/api/smart-repair/{oid}/beslut")
 def smart_repair_beslut(oid: int, b: BeslutIn, request: Request):
     """Godkänn ett alternativ som faktisk planering, eller förkasta. Grundschemat ändras inte."""
-    o, s = _omplanering(oid, request)
-    if b.beslut == "godkand" and not _far_godkanna(s):
-        raise HTTPException(403, "Bara en chef kan godkänna här. Logga in med ett chefskonto.")
-    if o["status"] != "klar":
-        raise HTTPException(409, "Omplaneringen är inte färdigberäknad.")
-    if o.get("beslut"):
-        raise HTTPException(409, "Det finns redan ett beslut för omplaneringen.")
-    vald = None
-    if b.beslut == "godkand":
-        vald = {"profil": b.profil, "punkt": b.punkt}
-        if (b.profil is None) == (b.punkt is None):
-            raise HTTPException(422, "Välj antingen en profil eller en punkt på avvägningskurvan.")
-        r = omplanering.valt_alternativ(o["utfall"], vald)
-        if r is None:
-            raise HTTPException(404, "Alternativet finns inte.")
-        if r.get("status") not in ("OPTIMAL", "FEASIBLE", None) or r.get("fel") or r.get("regelkontroll"):
-            raise HTTPException(409, "Alternativet bryter mot en hård regel och kan inte godkännas.")
-        nu = [g["id"] for g in _godkanda_som_kontext(o["enhet_id"], o["utfall"]["underlag"]["horisont"][0],
-                                                      o["utfall"]["underlag"]["horisont"][1], utom=oid)]
-        if sorted(nu) != sorted(o["utfall"].get("bas_godkanda") or []):
-            raise HTTPException(409, "En annan omplanering har godkänts sedan beräkningen. Gör en ny beräkning.")
-    db.uppdatera_omplanering(oid, beslut=b.beslut, vald=vald, beslutad_av=_vem(s), beslutad_tid=time.time(),
-                             kommentar=(b.kommentar or "").strip() or None)
-    db.logga(f"omplanering_{b.beslut}", _vem(s), s["roll"], o["enhet_id"], f"omplanering:{oid}",
-             {"vald": vald, "kommentar": (b.kommentar or "").strip() or None})
-    return db.omplanering(oid)
+    with db.omplaneringsunderlag(skriv=True) as conn:
+        o, s = _omplanering(oid, request)
+        if b.beslut == "godkand" and not _far_godkanna(s):
+            raise HTTPException(403, "Bara en chef kan godkänna här. Logga in med ett chefskonto.")
+        if o["status"] != "klar":
+            raise HTTPException(409, "Omplaneringen är inte färdigberäknad.")
+        if o.get("beslut"):
+            raise HTTPException(409, "Det finns redan ett beslut för omplaneringen.")
+        vald = None
+        if b.beslut == "godkand":
+            vald = {"profil": b.profil, "punkt": b.punkt}
+            if (b.profil is None) == (b.punkt is None):
+                raise HTTPException(422, "Välj antingen en profil eller en punkt på avvägningskurvan.")
+            r = omplanering.valt_alternativ(o["utfall"], vald)
+            if r is None:
+                raise HTTPException(404, "Alternativet finns inte.")
+            if r.get("status") not in ("OPTIMAL", "FEASIBLE", None) or r.get("fel") or r.get("regelkontroll"):
+                raise HTTPException(409, "Alternativet bryter mot en hård regel och kan inte godkännas.")
+            try:
+                _, _, revision = _omplaneringsbas(o)
+            except omplanering.Omplaneringsfel:
+                revision = None
+            if revision is None or revision != o["utfall"].get("bas_revision"):
+                raise HTTPException(409, "Planeringsunderlaget har ändrats eller behöver uppdateras. Gör en ny beräkning.")
+        db.spara_omplaneringsbeslut(conn, oid, o["enhet_id"], b.beslut, vald, _vem(s), s["roll"],
+                                   (b.kommentar or "").strip() or None)
+        return db.omplanering(oid)
 
 
 @app.get("/api/smart-repair/{oid}/excel")

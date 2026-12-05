@@ -481,9 +481,8 @@ def _bygg(data, vikter=None):
     return model, x, vacancy, objectives, shifts, workers, krav, blocked
 
 
-def _los(model, x, vacancy, shifts, data, goals, objectives, tid_per_steg):
-    hint = snabbforslag(data)
-    if hint is not None:
+def _los(model, x, vacancy, shifts, goals, objectives, tid_per_steg, hint):
+    if hint:
         for (sid, pid), v in x.items():
             model.AddHint(v, int(hint[sid] == pid))
         for sid, v in vacancy.items():
@@ -540,7 +539,7 @@ def _sammanfatta(data, shifts, workers, krav, profil, stages, result, goals, t0)
             "kraver_godkannande": True}
 
 
-def reparera(data, profil="stabilitet", tid_per_steg=3.0, vikter=None):
+def reparera(data, profil="stabilitet", tid_per_steg=3.0, vikter=None, *, startforslag=None):
     """Lexikografisk CP-SAT. Vakans först; aldrig kringgå hårda begränsningar.
 
     Varje pass är en bemanningsplats, även om flera har samma tider. None betyder
@@ -554,7 +553,8 @@ def reparera(data, profil="stabilitet", tid_per_steg=3.0, vikter=None):
     if blocked:
         return {"status": "BLOCKERAD", "orsak": blocked, "profil": profil}
     goals = ("vakanser",) + (("kompetens",) if krav else ()) + PROFILER[profil]
-    stages, result = _los(model, x, vacancy, shifts, data, goals, objectives, tid_per_steg)
+    hint = snabbforslag(data) if startforslag is None else startforslag
+    stages, result = _los(model, x, vacancy, shifts, goals, objectives, tid_per_steg, hint)
     if result is None:
         return {"status": stages[-1]["status"] if stages else "UNKNOWN", "steg": stages, "profil": profil,
                 "orsak": "Ingen lösning som håller alla hårda regler hittades inom tidsgränsen"}
@@ -565,7 +565,7 @@ def alternativ(data, tid_per_steg=3.0, profiler=("stabilitet", "ekonomi", "konti
     return {p: reparera(data, p, tid_per_steg, vikter if p == "balanserad" else None) for p in profiler}
 
 
-def avvagning(data, tid_per_steg=2.0, max_punkter=8):
+def avvagning(data, tid_per_steg=2.0, max_punkter=8, *, startforslag=None):
     """Avvägning mellan behovstäckning och förändringar (epsilon-metoden).
 
     Varje punkt: minsta antal vakanser när viktade förändringar får vara högst
@@ -578,22 +578,25 @@ def avvagning(data, tid_per_steg=2.0, max_punkter=8):
     if blocked:
         return {"status": "BLOCKERAD", "orsak": blocked, "punkter": []}
     # lägsta möjliga vakanser, och minsta förändring som alls går (frånvarandes pass ändras alltid)
-    st, res = _los(model, x, vacancy, shifts, data, ("vakanser",), objectives, tid_per_steg)
+    hint = snabbforslag(data) if startforslag is None else startforslag
+    st, res = _los(model, x, vacancy, shifts, ("vakanser",), objectives, tid_per_steg, hint)
     if res is None:
         return {"status": "UNKNOWN", "punkter": []}
     basta = (st[0]["varde"], st[0].get("bevisad", False))
     model, x, vacancy, objectives, *_ = _bygg(data)
-    st, res = _los(model, x, vacancy, shifts, data, ("andringar",), objectives, tid_per_steg)
+    st, res = _los(model, x, vacancy, shifts, ("andringar",), objectives, tid_per_steg, res)
     budget = st[0]["varde"] if res is not None else 0
+    hint = res or hint
     tak = sum(s[6] for s in shifts.values())
     varv = 0
     while len(punkter) < max_punkter and budget <= tak and varv < 4 * max_punkter:
         varv += 1
         model, x, vacancy, objectives, *_ = _bygg(data)
         model.Add(objectives["andringar"] <= budget)
-        st, res = _los(model, x, vacancy, shifts, data, ("vakanser", "andringar"), objectives, tid_per_steg)
+        st, res = _los(model, x, vacancy, shifts, ("vakanser", "andringar"), objectives, tid_per_steg, hint)
         if res is None:
             break
+        hint = res
         vak = st[0]["varde"]
         andr = st[1]["varde"] if len(st) > 1 and "varde" in st[1] else sum(
             shifts[s][6] for s, p in res.items() if p != shifts[s][3])

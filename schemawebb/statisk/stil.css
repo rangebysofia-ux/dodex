@@ -636,12 +636,14 @@ td:has(> .pass.jourdel-2) { padding-left: 0 !important; }
 /* ---------- Smart Repair (smartrepair.js): schemavyn först, konkreta tider, mjuka toner */
 .sr-periodrad { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
 .sr-periodrad > div { min-width: 140px; }
-.sr-periodrad .sr-grund { flex: 1 1 220px; display: flex; flex-direction: column; padding-bottom: 6px; }
+.sr-periodrad .sr-grund { flex: 1 1 220px; display: flex; flex-direction: column; min-width: 0; }
+.sr-grund select { width: 100%; }
 .sr-periodrad .sr-knappar { display: flex; gap: 8px; margin-left: auto; }
 .sr-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .sr-layout > * { display: grid; gap: 20px; min-width: 0; }
 .sr-sida { position: sticky; top: 16px; }
 @media (max-width: 1180px) { .sr-layout { grid-template-columns: 1fr; } .sr-sida { position: static; } }
+#sr-panel { max-height: 65dvh; overflow-y: auto; }
 .sr-tabell { overflow-x: auto; margin: 14px -6px 0; padding: 0 6px 4px; -webkit-overflow-scrolling: touch; }
 table.sr-schema { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 640px; font-size: 13px; }
 table.sr-schema th, table.sr-schema td { border-bottom: 1px solid var(--rutnat); padding: 4px; vertical-align: top; }
@@ -689,6 +691,7 @@ table.sr-kapacitet th { color: var(--dampad); font-weight: 600; padding: 2px 4px
 table.sr-kapacitet th.helg { color: var(--guld-djup); }
 table.sr-kapacitet tbody th { text-align: left; padding-right: 8px; }
 table.sr-kapacitet td { min-width: 34px; height: 28px; text-align: center; border-radius: 8px; font-weight: 700; }
+table.sr-kapacitet td small { display: block; font-size: 11px; font-weight: 500; }
 table.sr-kapacitet td.ok, .sr-prick.ok { background: var(--bra-bg); color: var(--bra); }
 table.sr-kapacitet td.under, .sr-prick.under { background: var(--kritisk-bg); color: var(--kritisk); }
 table.sr-kapacitet td.over, .sr-prick.over { background: var(--over-bg); color: var(--over); }
