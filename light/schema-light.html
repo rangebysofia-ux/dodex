@@ -7088,14 +7088,13 @@ const OMPL = (() => {
         for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.min(2400, inst.max_minuter_vecka)]);
       } else {
         plan = planerat[pid] || 0;
-        const vecko = {};
-        for (const m of slots) if (m.grund === pid) { const w = Math.floor((dagnr(m.datum) - h0) / 7); vecko[w] = (vecko[w] || 0) + m.netto; }
-        const summa = Object.values(vecko).reduce((s, x) => s + x, 0);
-        maximum = Math.max(summa, plan + inst.max_extra_minuter_period);
-        for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka))]);
+        maximum = plan + inst.max_extra_minuter_period;
+        for (let w = 0; w < dagar / 7; w++) {
+          const tak = Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka);
+          gr.push([lok(w * 7), lok((w + 1) * 7), tak]);
+        }
         const faktor = Number(personal[pid].grad ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor;
         rate = Math.round(tkPerson[pid] * faktor * 100 / 60);
-        if (lastaPers.has(pid)) maximum = summa;
         perioder.forEach(([typ, pa, pb], i) => {
           const da = Math.max(pa, h0), db = Math.min(pb, h1); if (da >= db) return;
           const inne = Object.entries(planeratDag).filter(([k]) => { const [q, d] = k.split("|"); return q === pid && d >= iso(da) && d < iso(db); }).reduce((s, [, x]) => s + x, 0);

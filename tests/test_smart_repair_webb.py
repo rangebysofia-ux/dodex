@@ -337,3 +337,16 @@ def test_samtidiga_beslut_och_andrat_underlag(klient):
     assert k.put(f"/api/enheter/{eid}", json={"namn": e["namn"], "indata": e["indata"]}).status_code == 200
     svar = k.post(f"/api/smart-repair/{oid}/beslut", json=beslut)
     assert svar.status_code == 409 and "Planeringsunderlaget" in svar.json()["detail"]
+
+
+def test_sankt_tak_hojs_inte_av_flyttbara_pass_i_faktisk_planering(schema):
+    u0 = _underlag(schema)
+    pass_ = [m for m in u0["meta"].values() if m["i_period"] and m["grund"] == "A1"]
+    assert pass_
+    historik = [{"plan": {m["id"]: "A5" for m in pass_}, "meta": u0["meta"]}]
+    u = _underlag(schema, inst={"max_extra_minuter_vecka": 0, "max_extra_minuter_period": 0}, godkanda=historik)
+    person = next(p for p in u["data"]["personal"] if p["id"] == "A5")
+    assert person["max_arbetsminuter"] == person["planerade_minuter"]
+    vecka = person["arbetstidsgranser"][1]
+    min_orig = sum(m["netto"] for m in u0["meta"].values() if m["grund"] == "A5" and m["i_period"])
+    assert vecka["max_minuter"] == min_orig

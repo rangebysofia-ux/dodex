@@ -559,19 +559,13 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
             plan = 0
         else:
             plan = planerat[pid]
-            vecko = defaultdict(int)
-            for m in slots:
-                if m["grund"] == pid:
-                    vecko[(date.fromisoformat(m["datum"]) - h0).days // 7] += m["netto"]
-            maximum = max(sum(vecko.values()), plan + int(inst["max_extra_minuter_period"]))
+            maximum = plan + int(inst["max_extra_minuter_period"])
             for w in range(dagar // 7):
                 tak = min(int(inst["max_minuter_vecka"]), vecko_ord[(pid, w)] + int(inst["max_extra_minuter_vecka"]))
-                gr.append({"start": lok(w * 7), "slut": lok((w + 1) * 7), "max_minuter": max(vecko[w], tak)})
+                gr.append({"start": lok(w * 7), "slut": lok((w + 1) * 7), "max_minuter": tak})
             grad = float(personal[pid].get("grad", 1))
             faktor = inst["overtidsfaktor"] if grad >= 0.999 else inst["mertidsfaktor"]
             rate = round(tk_person[pid] * faktor * 100 / 60)
-            if pid in lasta_personer:
-                maximum = sum(vecko.values())
             # referensperioder: det som redan är använt utanför horisonten minskar utrymmet i den
             for i, (typ, pa, pb) in enumerate(perioder):
                 da, db_ = max(pa, h0), min(pb, h1)
