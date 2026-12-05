@@ -32,7 +32,7 @@ STANDARDVIKTER = {"andringar": 2, "kostnad": 1, "kontinuitet": 1}
 DYGNSVILA = 660
 
 
-Arbetare = namedtuple("Arbetare", "tillganglig franvaro fonster max granser planerat taxa fasta dagregler grupper dagar")
+Arbetare = namedtuple("Arbetare", "tillganglig franvaro fonster max granser planerat taxa fasta dagregler grupper dagar golv")
 Pass = namedtuple("Pass", "start slut arbete grund last kandidater vikt valfri dag dygnsdel")
 DAGREGLER = {"BLOCK_MAX": "arbetsdagar i följd", "NATT_I_RAD": "nätter i rad", "KVALL_I_RAD": "kvällar i rad"}
 
@@ -75,6 +75,9 @@ def _prepare(data):
             raise ValueError("Både dygns- och veckovilofönster krävs per person")
         limits = [(*_interval((g["start"], g["slut"])), _integer(g["max_minuter"], "max_minuter"))
                   for g in p.get("arbetstidsgranser", [])]
+        # lägsta arbetstid i ett intervall (periodomplanering: saldot mellan perioder får inte gå under gränsen)
+        golv = [(*_interval((g["start"], g["slut"])), _integer(g["min_minuter"], "min_minuter"))
+                for g in p.get("arbetstidsgolv", [])]
         # pass som personen redan har i andra enheter: fasta, flyttas inte, men räknas i vila och arbetstid
         fasta = []
         for i, f in enumerate(p.get("fasta_pass", [])):
@@ -96,7 +99,7 @@ def _prepare(data):
                                 _integer(p["max_arbetsminuter"], "max_arbetsminuter"), limits,
                                 _integer(p.get("planerade_minuter", 0), "planerade_minuter"),
                                 _integer(p.get("merkostnad_ore_per_minut", 0), "merkostnad_ore_per_minut"),
-                                fasta, regler, [], dagar)
+                                fasta, regler, [], dagar, golv)
     for s in data["pass"]:
         sid = s["id"]
         if not isinstance(sid, str) or not sid or sid in shifts or sid.startswith("extern:"):
@@ -190,6 +193,10 @@ def _personfel(pid, worker, duties):
         summa = sum(s[2] for _, s in duties if a <= s[0] < b)
         if summa > max(m, sum(s[2] for _, s in konst if a <= s[0] < b)):
             fel.append(("ARBETSTID", f"{summa/60:g} h mellan {a} och {b}, högst {m/60:g} h", (a, b)))
+    for a, b, m in worker.golv:
+        summa = sum(s[2] for _, s in duties if a <= s[0] < b)
+        if summa < m:
+            fel.append(("ARBETSTID", f"{summa/60:g} h mellan {a} och {b}, minst {m/60:g} h", (a, b)))
     for (sa, a), (sb, b) in zip(duties, duties[1:]):
         if a.last and b.last:
             continue
@@ -295,9 +302,6 @@ def snabbforslag(data, max_forsok=300):
     """Egen IFS-inspirerad insättningsheuristik; enbart startvärden."""
     _integer(max_forsok, "max_forsok", 1)
     workers, shifts = _prepare(data)
-    state = {sid: s[3] if s[4] else None for sid, s in shifts.items()}
-    if kontrollera(data, state):
-        return None
     attempts = 0
 
     def valid(trial):
@@ -312,12 +316,21 @@ def snabbforslag(data, max_forsok=300):
         return sorted((pid for pid in s[5] if _allowed(workers[pid], s)),
                       key=lambda pid: (pid != s[3], s[5][pid], pid))
 
-    for sid, s in shifts.items():
-        if s[4] or s[3] not in options(sid):
-            continue
-        trial = {**state, sid: s[3]}
-        if valid(trial):
-            state = trial
+    # utgångsläget (alla tillåtna ordinarie pass) prövas först i ett svep: det är nästan alltid giltigt och ger
+    # lösaren ett startvärde som aldrig har fler vakanser än planen före omplaneringen
+    hel = {sid: s[3] if (s[4] or s[3] in options(sid)) else None for sid, s in shifts.items()}
+    if not kontrollera(data, hel):
+        state = hel
+    else:
+        state = {sid: s[3] if s[4] else None for sid, s in shifts.items()}
+        if kontrollera(data, state):
+            return None
+        for sid, s in shifts.items():
+            if s[4] or s[3] not in options(sid):
+                continue
+            trial = {**state, sid: s[3]}
+            if valid(trial):
+                state = trial
     for sid in sorted(shifts, key=lambda s: (shifts[s][7], len(options(s)), s)):
         if state[sid] is not None or shifts[sid][4]:
             continue
@@ -394,6 +407,10 @@ def _bygg(data, vikter=None):
             inne = [d for d in duties if a <= d[0] < b]
             if inne and not all(d[4] for d in inne):
                 model.Add(sum(d[2]*d[3] for d in inne) <= max(m, sum(d[2] for d in inne if d[4])))
+        for a, b, m in w.golv:
+            inne = [d for d in duties if a <= d[0] < b]
+            if m > 0:
+                model.Add(sum(d[2]*d[3] for d in inne) >= m)
         for i, d in enumerate(duties):
             for e in duties[i+1:]:
                 if e[0] >= d[1]+DYGNSVILA:

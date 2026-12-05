@@ -280,3 +280,30 @@ def test_kontolistan_visar_enhetsavgransning(klient):
     assert k.put("/api/anvandare/sl2/enheter", json={"enheter": [eid]}).status_code == 200
     lista = {u["namn"]: u for u in k.get("/api/anvandare").json()}
     assert lista["sl2"]["enheter"] == [eid] and lista["chef2"]["enheter"] == []
+
+
+def test_periodomplanering_saldo_foreslas_fran_forra_perioden(klient):
+    """Utgående saldo i en godkänd periodomplanering föreslås som ingående saldo i nästa period."""
+    k, db, eid, kid = klient
+    kropp = {"fran": "2026-11-30", "till": "2026-12-06", "tid_per_steg_s": 1,
+             "installningar": {"lage": "period", "saldo": {"A2": 120}},
+             "handelser": {"franvaro": [{"person": "A1", "fran": "2026-12-01", "till": "2026-12-02", "orsak": "semester"}]}}
+    f = k.post(f"/api/enheter/{eid}/smart-repair/forhandsvisa", json=kropp).json()
+    assert f["underlag"]["lage"] == "period" and f["underlag"]["saldo"]["A2"]["ingaende"] == 120
+    assert f["underlag"]["saldo"]["A1"]["arbetstid_minuter"] > 0  # semestern räknas som arbetstid
+    oid = k.post(f"/api/enheter/{eid}/smart-repair", json=kropp).json()["id"]
+    o = _vanta(k, oid)
+    assert o["status"] == "klar", o.get("fel")
+    r = o["utfall"]["alternativ"]["stabilitet"]
+    assert r["konsekvenser"]["ekonomi"]["mertid_h"] == 0
+    ut = r["konsekvenser"]["saldo"]["A2"]["utgaende"]
+    assert k.post(f"/api/smart-repair/{oid}/beslut", json={"beslut": "godkand", "profil": "stabilitet"}).status_code == 200
+    nasta = {"fran": PERIOD[0], "till": PERIOD[1], "installningar": {"lage": "period"}}
+    f2 = k.post(f"/api/enheter/{eid}/smart-repair/forhandsvisa", json=nasta).json()
+    assert f2["underlag"]["saldo"]["A2"]["forslag"] == ut == f2["underlag"]["saldo"]["A2"]["ingaende"]
+    # eget saldo går före förslaget
+    nasta["installningar"]["saldo"] = {"A2": 0}
+    assert k.post(f"/api/enheter/{eid}/smart-repair/forhandsvisa", json=nasta).json()["underlag"]["saldo"]["A2"]["ingaende"] == 0
+    x = k.get(f"/api/smart-repair/{oid}/excel")
+    from openpyxl import load_workbook
+    assert "Saldo" in load_workbook(io.BytesIO(x.content)).sheetnames

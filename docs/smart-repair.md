@@ -6,13 +6,14 @@ Matematisk omplanering av ett **godkänt och aktiverat grundschema** på riktiga
 
 Menyn **Smart Repair** (`#/e/{enhet}/smart-repair`, `schemawebb/statisk/smartrepair.js`).
 
-1. **Välj period** (högst 42 dagar). Grundschemat som gäller visas.
+1. **Välj period** (högst 42 dagar) och **läge**: *Periodomplanering* (standard) eller *Korttidsfrånvaro*, se nedan. Grundschemat som gäller visas.
 2. **Registrera störningar direkt i schemat.** Schemat visar faktiska arbetstider per medarbetare och dag, vakanta platser och kapacitet mot behov per dag, kväll och natt (helg markerad).
    - Tryck på ett **pass**: frånvaro för passet, frånvaro hela dagen (sjuk, vård av barn, semester, utbildning, tjänstledig, annan), gör passet vakant, lås passet.
    - Tryck på en **medarbetare**: frånvaro under flera dagar, vakant tjänst hela perioden, lås medarbetaren (behåller sina pass, får inga nya).
    - Tryck på en **dag**: ändrat behov (+/− per dygnsdel, valfritt med kompetenskrav), lås alla pass den dagen.
    - **Vikarier att tillgå**: id-kod och dygnsdelar. Inga namn.
-   - **Gränser och beräkning**: mertid/övertid per vecka, mertid/övertid per kalenderår, genomsnittlig veckoarbetstid och beräkningsperiodens längd, timkostnad, OB i kostnaden (på/av), enstaka extrapass (avvikelse från en lokal regel), tid per optimeringssteg och vikterna för den balanserade profilen.
+   - **Saldo** (periodomplanering): ingående saldo per medarbetare, föreslaget från förra periodens godkända omplanering och möjligt att ändra, och saldoramen (standard ±11 h).
+   - **Gränser och beräkning**: mertid/övertid per vecka (korttidsfrånvaro), mertid/övertid per kalenderår, genomsnittlig veckoarbetstid och beräkningsperiodens längd, timkostnad, OB i kostnaden (på/av), enstaka extrapass (avvikelse från en lokal regel), tid per optimeringssteg och vikterna för den balanserade profilen.
    Förhandsvisningen räknas av servern (`POST …/smart-repair/forhandsvisa`) och sparar inget.
 3. **Optimera.** Beräkningen körs i en egen kö i bakgrunden (`POST /api/enheter/{id}/smart-repair`).
 4. **Alternativ.** Fyra profiler: *stabilitet*, *ekonomi*, *kontinuitet* och *balanserad*, var och en med vakanser, ändrade pass, merkostnad och andel ordinarie personal och en märkning **Bevisat optimal** eller **Genomförbar**. Schemat kan växlas mellan **Före** och **Efter**; ändrade pass har guldkant och visar vem de kom från, pass som gått till någon annan visas överstrukna.
@@ -20,6 +21,20 @@ Menyn **Smart Repair** (`#/e/{enhet}/smart-repair`, `schemawebb/statisk/smartrep
 6. **Konsekvenser** enligt balansmallens fyra perspektiv: behov (vakanser före/efter, täckningsgrad, saknad kompetens), arbetsmiljö (ändrade pass, berörda, mertid, kortaste vila, extra helgpass, minsta kvar av årets mertid eller beräkningsperiodens snitt), ekonomi (mertid/övertid, vikarietimmar, OB, merkostnad) och kvalitet (andel ordinarie personal, vikariepass). Under konsekvenserna listas de lokala regler som följts och eventuella avvikelser.
 7. **Kvarvarande vakanser** med de regler som hindrar varje kandidat (dygnsvila, veckovila, arbetstid, överlapp, frånvaro, behörighet), och om det är bevisat att fler inte går att täcka.
 8. **Beslut.** Godkänn (samma behörighet som för att godkänna scheman, `SCHEMA_GODKANNARE`) eller förkasta, med kommentar. **Excel**: sammanfattning, före, efter med ändringar markerade, ändringar, vakanser med hinder och kapacitet. **Underlag till Holly**: se nedan.
+
+## Två lägen: periodomplanering och korttidsfrånvaro
+
+**Periodomplanering** (`lage: "period"`, standard i gränssnittet, beslut 39 i `docs/regelhierarki.md`). Grundschemat rullar, till exempel 6 veckor. Inför varje period lyfts grunden upp och justeras för kända händelser: semester, utbildning och annan ledighet. Omplaneringen är inte övertidsberedskap:
+
+- Ingen mertid eller övertid. Arbetstiden räknas över hela perioden, och skillnaden mot grunden blir **saldo till nästa period**: `saldo ut = saldo in + (arbetad tid − grundtid)`, där grundtiden är periodens tid i grundschemat minus frånvaro som inte är arbetstid.
+- Saldot får vara högst ±`saldo_minuter` (standard 660, alltså ±11 h). Det är ett hårt villkor per person (golv och tak för periodens arbetstid), aldrig en vikt. Gränsen är användarens uppgift om AB och inte kontrollerad mot avtalstexten; den ändras i inställningarna.
+- **Utbildning** är arbetstid. **Semester** räknas som arbetstid med passets nettotid i grundschemat (semesterkvoten). Båda tas bort ur schemat men räknas i saldot som arbetat. Sjukdom, vård av barn, tjänstledighet och annan frånvaro sänker grundtiden; de passen behöver inte arbetas in.
+- Veckogränsen är 48 h (`max_minuter_vecka`). Kalenderårets mertid räknas inte.
+- Ingående saldo (`saldo`, minuter per person) föreslås från den senaste godkända periodomplaneringen som slutar före perioden (`saldo_forslag`). Ett angivet saldo går före förslaget.
+- Kostnaden räknar inte mertid eller övertid, bara vikarier (med OB). Konsekvenserna visar saldo in, förändring och saldo ut per berörd medarbetare och största saldo efter perioden; Excel får fliken *Saldo*.
+- Arbetstidsgolvet (`arbetstidsgolv` i `smart_repair`: start, slut, `min_minuter`) är nytt i modellen och kontrolleras även i `kontrollera` (ARBETSTID, minst).
+
+**Korttidsfrånvaro** (`lage: "akut"`, standard i API:t för bakåtkompatibilitet). Sjukdom och annan oplanerad frånvaro nära inpå: pass täcks med mertid och övertid inom gränserna nedan, och år och beräkningsperiod räknas.
 
 ## Grundschema och faktisk planering hålls isär
 
@@ -53,7 +68,7 @@ Fast datumlagd bemanningsplats per pass (MPP). Absoluta heltalsminuter från hor
 | kontinuitet | kontinuitetspoäng, ändringar, kostnad |
 | balanserad | viktad summa av normerade ändringar, kostnad och kontinuitet (vikter 0–5), sedan ändringar, kostnad |
 
-**Bevisad optimalitet och genomförbarhet:** varje steg körs med tidsgräns. Status `OPTIMAL` (märkt *Bevisat optimal*) bara om alla steg är bevisat optimala. Stoppar ett steg på tidsgräns sparas den bästa lösningen som `FEASIBLE` (*Genomförbar*), med lösarens undre gräns per steg, och lägre prioriterade steg körs inte. Ett obevisat värde låses aldrig in.
+**Bevisad optimalitet och genomförbarhet:** varje steg körs med tidsgräns. Status `OPTIMAL` (märkt *Bevisat optimal*) bara om alla steg är bevisat optimala. Lösaren får som startförslag först alla tillåtna pass i grundschemat och bara om det inte är möjligt enbart de låsta (`snabbforslag`); ett startförslag är aldrig ett villkor. Stoppar ett steg på tidsgräns sparas den bästa lösningen som `FEASIBLE` (*Genomförbar*), med lösarens undre gräns per steg, och lägre prioriterade steg körs inte. Ett obevisat värde låses aldrig in.
 
 **Avvägning** (`avvagning`): epsilon-metoden. Först minsta möjliga ändringar (frånvarandes pass ändras alltid), sedan för varje budget minsta antal vakanser och därefter minsta ändring, tills lägsta möjliga vakanser nås. Punkterna är icke-dominerade när båda stegen är bevisade.
 
@@ -84,6 +99,7 @@ Lättversionen har samma gränssnitt (`smartrepair.js`), med `light/omplanering.
 
 - Underlaget byggs på samma sätt som i `omplanering.py`: samma pass, tider, sommartid, lediga helger, dagregler och referensperioder (jämförs i `tests/test_smart_repair_light.py`).
 - Sökningen är heuristisk: direkt insättning, bytkedjor i tre led (även att släppa ett överbemannat pass) och omstarter inom tidsgränsen, sedan förbättring efter profilens mål. Samma hårda och lokala regler är villkor och viktas aldrig.
+- Båda lägena finns, med samma saldoregler; ingående saldo föreslås från de godkända omplaneringarna i enheten.
 - Förslagen märks alltid **Genomförbar**, aldrig bevisat optimala, och ingen avvägningskurva räknas. Webbtjänstens lösare kan bevisa optimalitet.
 - Varje förslag granskas av `granskning.js` (dygnsvila, veckovila, rast) och rastkontrollen. Testerna granskar dessutom förslagen med `smart_repair.kontrollera` i Python.
 - Excel finns; Holly-underlag och revisionslogg finns bara i webbtjänsten. I lättversionen är du ensam användare och godkänner själv.
@@ -98,13 +114,15 @@ Lättversionen har samma gränssnitt (`smartrepair.js`), med `light/omplanering.
 - `tests/test_smart_repair_regler.py`: dygnsvila, veckovila, arbetstidsmått per vecka och period, mertid och kostnad, kompetenskrav, nattpass över midnatt, periodgräns med kontextpass, låsta pass, samtidiga störningar, resursplatser, avvägningskurva, bevisad mot genomförbar.
 - `tests/test_smart_repair_utbyggnad.py`: sommartid (höst och vår), rastplacering, lediga helger och fredagskväll, dagregler och avvikelse, årsgräns från tidigare omplaneringar, pass i andra enheter, OB och individuell timkostnad.
 - `tests/test_ob_python.py`: `ob.py` mot `ob.js`.
-- `tests/test_smart_repair_light.py`: lättversionens underlag och förslag mot Python.
+- `tests/test_smart_repair_period.py`: periodomplanering: saldoramen hård åt båda håll, semester och utbildning som arbetstid, sjukdom sänker grundtiden, ingen mertid, saldoförslag och eget saldo.
+- `tests/test_smart_repair_light.py`: lättversionens underlag och förslag mot Python, även periodläget.
 - `tests/test_smart_repair_webb.py`: adaptern på ett lagt och granskat grundschema (hela veckor, låst kontext, frånvaro per pass, samtidiga störningar med låst medarbetare, låst dag, kompetens och vikarie, fristående regelkontroll), hela API-flödet med godkännande, Excel, Holly-underlag, faktisk planering som utgångsläge och föråldrad beräkning, svenska felmeddelanden, behörighet och enhetsavgränsning.
 
 ## Kvarvarande begränsningar
 
 - **Kompetensmix:** kompetenskraven per dag och dygnsdel följs som mjukt mål, men nya platser från ett ökat behov där det redan fanns överkapacitet skapas inte, och då gäller inte heller ett angivet kompetenskrav på ändringen.
 - **Frånvaro för hela dagar** gäller kalenderdygn 00–24, även ett nattpass som går in i dygnet. Använd frånvaro per pass för att vara exakt.
+- **Saldo** förs bara mellan godkända periodomplaneringar i Dodex, inte från tidrapportering. Semesterkvoten räknas med passets tid i grundschemat, inte med en schablon per dag.
 - **Referensperioder:** extra tid före horisonten räknas bara från godkända omplaneringar i Dodex, inte från tidrapportering. Kompensationsledighet räknas inte.
 - **Kostnaden** är en uppskattning: OB räknas med rasten mitt i passet som i `ob.js`, och tillägg utöver OB (till exempel obekväm övertid) ingår inte.
 - **Flera enheter:** pass i andra enheter är fasta. Samplanering, där en omplanering flyttar pass i flera enheter samtidigt, återstår.

@@ -480,6 +480,12 @@ table.sr-schema tr.vakrad td, table.sr-schema tr.vakrad th { border-top: 2px sol
 .sr-pass.extern { background: var(--yta2); border: 1px solid var(--linje); color: var(--dampad); opacity: .85; }
 .sr-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13.5px; }
 .sr-check input { width: auto; margin-top: 3px; }
+.sr-lage { display: inline-flex; gap: 0; border: 1px solid var(--linje); border-radius: 999px; padding: 2px; }
+.sr-lage button { border: 0; border-radius: 999px; background: transparent; }
+.sr-lage button[aria-pressed="true"] { background: var(--skog); color: #fff; }
+.sr-saldo { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; margin-top: 6px; }
+.sr-saldo label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; margin: 0; }
+.sr-saldo input { width: 74px; text-align: right; }
 .sr-pass.bort span { text-decoration: line-through; }
 .sr-pass.vakant { background: var(--kritisk-bg); color: var(--kritisk); border: 1px dashed var(--kritisk); cursor: default; }
 .sr-kaprad { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -6814,6 +6820,9 @@ const OMPL = (() => {
     max_extra_minuter_vecka: 540, max_extra_minuter_period: 1080, max_minuter_vecka: 2880, kontextdagar: 7,
     max_extra_minuter_ar: 12000, berakningsperiod_manader: 4, max_snitt_minuter_vecka: 2880,
     tillat_enstaka_pass: false, ob: true,
+    // "akut": korttidsfrånvaro (extra tid är mertid/övertid). "period": omplanering inför en period av det rullande
+    // grundschemat: ingen mertid eller övertid, arbetstiden balanseras över perioden med saldo (användarens beslut)
+    lage: "akut", saldo_minuter: 660,
   };
   const REGLER = { veckobryt: "mån 00:00", veckovila_minuter: 2160, rast_grans_minuter: 300, rast_minuter: 30, block_min: 2, block_max: 5,
     natt_max_i_rad: 3, kvall_max_i_rad: 3, kvall_i_rad_typ: "mjuk", helg_start: "fre 22:00", helg_slut: "mån 06:00",
@@ -6883,10 +6892,12 @@ const OMPL = (() => {
   const dagvarden = (v, d) => { if (!v) return {}; const w = veckodag(d), namn = DAGNAMN[w]; return { ...(v.alla || {}), ...(w < 5 ? v.vardag || {} : v.helg || {}), ...(v[namn] || {}) }; };
 
   // ---------------------------------------------------------------- underlag
-  function bygg(indata, akt, korningar, fran, till, handelser = {}, installningar = {}, godkanda = [], historik = []) {
+  function bygg(indata, akt, korningar, fran, till, handelser = {}, installningar = {}, godkanda = [], historik = [], saldoForslag = null) {
     const h = handelser || {};
     const inst = { ...STANDARD, ...Object.fromEntries(Object.entries(installningar || {}).filter(([, v]) => v != null)) };
     if (indata.timkostnad_kr && !(installningar || {}).timkostnad_kr) inst.timkostnad_kr = Number(indata.timkostnad_kr);
+    if (!["akut", "period"].includes(inst.lage)) throw new Fel("Okänt läge för omplaneringen.");
+    const periodLage = inst.lage === "period";
     if (!/^\d{4}-\d\d-\d\d$/.test(fran || "") || !/^\d{4}-\d\d-\d\d$/.test(till || "")) throw new Fel("Ogiltigt datum. Använd ÅÅÅÅ-MM-DD.");
     const start = dagnr(fran), slut = dagnr(till);
     if (slut < start) throw new Fel("Slutdatum får inte vara före startdatum.");
@@ -7050,13 +7061,33 @@ const OMPL = (() => {
       for (const x of ref) planUtanfor[x.person_id + "|" + i] = (planUtanfor[x.person_id + "|" + i] || 0) + Math.max(0, grundNetto(x.pass) + sommartid(x.start, x.slut));
     });
     const P = {}, referens = {};
+    // periodläget: bas = arbetstid i perioden efter störningarna; frånvarons pass behöver inte tas igen
+    // (semester och utbildning räknas som arbetstid med passets tid i grundschemat)
+    const saldoBas = {}, saldoGr = {}, saldoInfo = {};
+    if (periodLage) {
+      const egna = inst.saldo || {}, forslag = saldoForslag || {}, ram = Number(inst.saldo_minuter);
+      for (const pid of Object.keys(personal)) {
+        let bas = 0; const kredit = {};
+        for (const m of slots) if (m.i_period && m.grund === pid) {
+          if (!m.franvaro) bas += m.netto;
+          else if (m.franvaro !== "vakans" && m.franvaro !== "vakant_tjanst") kredit[m.franvaro] = (kredit[m.franvaro] || 0) + m.netto;
+        }
+        let inn = egna[pid] ?? forslag[pid] ?? 0;
+        inn = Math.round(Number(inn));
+        if (!Number.isFinite(inn)) throw new Fel(`Saldot för ${pid} måste vara ett tal i minuter.`);
+        const lo = Math.min(-ram - inn, 0), hi = Math.max(ram - inn, 0);
+        saldoBas[pid] = bas; saldoGr[pid] = [lo, hi];
+        saldoInfo[pid] = { ingaende: inn, forslag: Math.round(Number(forslag[pid] || 0)), bas_minuter: bas, kredit,
+          arbetstid_minuter: (kredit.semester || 0) + (kredit.utbildning || 0), min_minuter: Math.max(0, bas + lo), max_minuter: bas + hi };
+      }
+    }
     const dagbryt = hhmm("15:00");
     for (const [pid, vik] of folk) {
       const b0 = vik ? dagbryt : bryt[pid];
       const fonster = [];
       for (let d = 0; d < dagar; d++) if (lok(d + 1, b0) <= H) fonster.push([lok(d, b0), lok(d + 1, b0), DYGNSVILA]);
       for (let w = 0; w < Math.floor(dagar / 7); w++) if (lok((w + 1) * 7, vb) <= H) fonster.push([lok(w * 7, vb), lok((w + 1) * 7, vb), veckovila]);
-      const gr = []; let maximum, rate = 0, plan = 0;
+      const gr = [], golv = []; let maximum, rate = 0, plan = 0;
       if (vik) {
         maximum = (vikarier[pid].max_pass || 5) * 600;
         for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.min(2400, inst.max_minuter_vecka)]);
@@ -7065,15 +7096,24 @@ const OMPL = (() => {
         const vecko = {};
         for (const m of slots) if (m.grund === pid) { const w = Math.floor((dagnr(m.datum) - h0) / 7); vecko[w] = (vecko[w] || 0) + m.netto; }
         const summa = Object.values(vecko).reduce((s, x) => s + x, 0);
-        maximum = Math.max(summa, plan + inst.max_extra_minuter_period);
-        for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka))]);
-        const faktor = Number(personal[pid].grad ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor;
-        rate = Math.round(tkPerson[pid] * faktor * 100 / 60);
+        if (periodLage) {
+          const [lo, hi] = saldoGr[pid], pa = lok(start - h0), pb = lok(slut - h0 + 1);
+          maximum = summa + hi;
+          for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, inst.max_minuter_vecka)]);
+          gr.push([pa, pb, Math.max(0, saldoBas[pid] + hi)]);
+          if (saldoBas[pid] + lo > 0) golv.push([pa, pb, saldoBas[pid] + lo]);
+        } else {
+          maximum = Math.max(summa, plan + inst.max_extra_minuter_period);
+          for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka))]);
+          const faktor = Number(personal[pid].grad ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor;
+          rate = Math.round(tkPerson[pid] * faktor * 100 / 60);
+        }
         if (lastaPers.has(pid)) maximum = summa;
         perioder.forEach(([typ, pa, pb], i) => {
           const da = Math.max(pa, h0), db = Math.min(pb, h1); if (da >= db) return;
           const inne = Object.entries(planeratDag).filter(([k]) => { const [q, d] = k.split("|"); return q === pid && d >= iso(da) && d < iso(db); }).reduce((s, [, x]) => s + x, 0);
           const utanforExtra = Object.entries(extraHist[pid] || {}).filter(([d]) => d >= iso(pa) && d < iso(pb) && !(d >= iso(h0) && d < iso(h1))).reduce((s, [, x]) => s + x, 0);
+          if (typ === "ar" && periodLage) return;  // periodomplanering ger ingen mertid eller övertid
           if (typ === "ar") {
             const tak = inst.max_extra_minuter_ar, kvar = tak - utanforExtra;
             gr.push([lok(da - h0), lok(db - h0), Math.max(0, inne + Math.max(0, kvar))]);
@@ -7094,7 +7134,7 @@ const OMPL = (() => {
         if (Number(regler.kvall_max_i_rad) && regler.kvall_i_rad_typ === "hard") dr.push(["KVALL_I_RAD", Number(regler.kvall_max_i_rad), "kvall"]);
         if (Number(regler.block_min) >= 2 && !inst.tillat_enstaka_pass) dr.push(["BLOCK_MIN", 0, null]);
       }
-      P[pid] = { id: pid, vik, franvaro: fr, fonster, max: maximum, granser: gr, planerat: plan, taxa: rate, dagregler: dr, grupper: [], dagar };
+      P[pid] = { id: pid, vik, franvaro: fr, fonster, max: maximum, granser: gr, golv, planerat: plan, taxa: rate, dagregler: dr, grupper: [], dagar };
     }
     // lediga helger (lokal regel 5b) och ingen fredagskväll före ledig helg (5)
     const hs = veckotid(regler.helg_start), he = veckotid(regler.helg_slut), ledigaHelger = {};
@@ -7177,6 +7217,7 @@ const OMPL = (() => {
         block_min: inst.tillat_enstaka_pass ? null : regler.block_min, helg: true, fredagskvall: !!regler.ingen_fredagskvall_fore_ledig_helg },
       avvikelser: inst.tillat_enstaka_pass && Number(regler.block_min) >= 2 ? ["Enstaka extrapass tillåts i den här omplaneringen (lokal regel om block minst 2 dagar är avstängd)."] : [],
       ob: obInfo, tidszon: fmt ? "Europe/Stockholm" : null, rastregel: { grans: regler.rast_grans_minuter, minuter: regler.rast_minuter },
+      lage: inst.lage, saldo: periodLage ? saldoInfo : null,
       _los: { P, S, krav, H, tkPerson, regler, indata },
     };
   }
@@ -7184,6 +7225,7 @@ const OMPL = (() => {
   function faktiskExtra(historik) {
     const perDatum = {};
     for (const g of historik || []) {
+      if (g.lage === "period") continue;  // periodomplanering är planering inom perioden, inte mertid eller övertid
       const arb = {}, plan = {}, datum = new Set();
       for (const [sid, m] of Object.entries(g.meta || {})) {
         if (!m.i_period) continue; datum.add(m.datum);
@@ -7223,6 +7265,10 @@ const OMPL = (() => {
     for (const [a, b, m] of p.granser) {
       const inne = d.filter(s => a <= s.a && s.a < b), x = sum(inne);
       if (x > Math.max(m, sum(inne.filter(s => s.last)))) fel.push({ kod: "ARBETSTID", text: `${+(x / 60).toFixed(2)} h ${b - a > 8 * 1440 ? "i referensperioden" : "i veckan"}, högst ${+(m / 60).toFixed(2)} h` });
+    }
+    for (const [a, b, m] of p.golv || []) {
+      const x = sum(d.filter(s => a <= s.a && s.a < b));
+      if (x < m) fel.push({ kod: "ARBETSTID", text: `${+(x / 60).toFixed(2)} h i perioden, minst ${+(m / 60).toFixed(2)} h (saldo)` });
     }
     for (let i = 0; i < d.length; i++) for (let j = i + 1; j < d.length; j++) {
       const x = d[i], y = d[j]; if (y.a >= x.b + DYGNSVILA) break;
@@ -7464,11 +7510,18 @@ const OMPL = (() => {
     for (const m of Object.values(meta)) { const o = m.grundschema_person !== undefined ? m.grundschema_person : m.grund; if (o) planerat[o] = (planerat[o] || 0) + m.netto; }
     const andrade = period.filter(s => e[s] !== f[s]);
     const berorda = [...new Set(andrade.flatMap(s => [e[s], f[s]]).filter(Boolean))].sort();
-    const mertid = Object.fromEntries(Object.entries(te).filter(([p, t]) => !vik.has(p) && t > (planerat[p] || 0)).map(([p, t]) => [p, t - (planerat[p] || 0)]));
+    let mertid = Object.fromEntries(Object.entries(te).filter(([p, t]) => !vik.has(p) && t > (planerat[p] || 0)).map(([p, t]) => [p, t - (planerat[p] || 0)]));
+    let saldo = null;
+    if (U.saldo) {  // periodomplanering: ingen mertid eller övertid; skillnaden mot basen blir saldo
+      mertid = {};
+      const arb = {}; for (const [s, p] of Object.entries(e)) if (p && meta[s].i_period) arb[p] = (arb[p] || 0) + meta[s].netto;
+      saldo = Object.fromEntries(Object.entries(U.saldo).map(([pid, x]) => [pid, { ingaende: x.ingaende, andring: (arb[pid] || 0) - x.bas_minuter,
+        utgaende: x.ingaende + (arb[pid] || 0) - x.bas_minuter, arbetat: arb[pid] || 0, bas: x.bas_minuter, semester_utbildning: x.arbetstid_minuter }]));
+    }
     const krMertid = Object.entries(mertid).reduce((s, [p, m]) => s + m / 60 * (tkp[p] || tk) * ((grad[p] ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor), 0);
     const vikMin = period.filter(s => vik.has(e[s])).reduce((s, x) => s + meta[x].netto, 0);
     const krVik = period.filter(s => vik.has(e[s])).reduce((s, x) => s + meta[x].netto / 60 * (tkp[e[x]] || tk) * inst.vikariefaktor, 0);
-    const krOb = andrade.filter(s => e[s] && e[s] !== meta[s].grund).reduce((t, s) => t + (meta[s].ob_kr || 0), 0);
+    const krOb = andrade.filter(s => e[s] && e[s] !== meta[s].grund && (!saldo || vik.has(e[s]))).reduce((t, s) => t + (meta[s].ob_kr || 0), 0);
     const helgExtra = andrade.filter(s => meta[s].helg && e[s] && e[s] !== meta[s].grund).length;
     const S = U._los.S;
     let kortast = null;
@@ -7496,6 +7549,7 @@ const OMPL = (() => {
         individuell_timkostnad: Object.values(tkp).some(v => v !== tk), schablon: !U._los.indata.timkostnad_kr },
       kvalitet: { ordinarie_andel: Math.round(1000 * ordinarie.length / Math.max(1, bemannade.length)) / 10,
         vikariepass: period.filter(s => vik.has(e[s])).length, kontinuitetspoang: r?.kontinuitetspoang ?? null },
+      saldo, saldo_max_h: saldo ? Math.round(Math.max(0, ...Object.values(saldo).map(x => Math.abs(x.utgaende))) / 6) / 10 : null,
     };
   }
 
@@ -7612,13 +7666,22 @@ const srlPlus = (ds, n) => { const d = new Date(ds + "T12:00:00Z"); d.setUTCDate
 async function srlGodkanda(eid, utom = null) {
   return (await srlLista(eid)).filter(o => o.beslut === "godkand" && o.id !== utom && o.utfall).map(o => ({
     id: o.id, handelser: o.handelser, plan: OMPL.valdPlan(o.utfall, o.vald), meta: o.utfall.underlag.meta, vikarier: o.installningar?.vikarier || [],
-    horisont: o.utfall.underlag.horisont })).filter(g => g.plan);
+    horisont: o.utfall.underlag.horisont, lage: o.installningar?.lage || "akut", till: o.till, utfall: o.utfall, vald: o.vald })).filter(g => g.plan);
 }
 async function srlUnderlag(eid, kropp, utom = null) {
   const e = st.enheter.find(x => x.id === eid) || st.enhet, { akt, korningar } = await srlGrund(eid);
   const alla = await srlGodkanda(eid, utom), k0 = srlPlus(kropp.fran, -21), k1 = srlPlus(kropp.till, 21);
   const godkanda = alla.filter(g => g.horisont[1] > k0 && g.horisont[0] <= k1);
-  const U = OMPL.bygg(e.indata, akt, korningar, kropp.fran, kropp.till, kropp.handelser, kropp.installningar, godkanda, alla);
+  // periodläget: saldoförslag från den senast godkända periodomplaneringen som slutar före perioden
+  let forslag = null;
+  if (kropp.installningar?.lage === "period") {
+    const forra = alla.filter(g => g.lage === "period" && g.till < kropp.fran).sort((a, b) => a.till.localeCompare(b.till)).pop();
+    if (forra) {
+      const r = forra.vald?.punkt != null ? forra.utfall.avvagning?.punkter?.[forra.vald.punkt] : forra.utfall.alternativ?.[forra.vald?.profil || "stabilitet"];
+      forslag = Object.fromEntries(Object.entries(r?.konsekvenser?.saldo || {}).map(([pid, x]) => [pid, x.utgaende]));
+    }
+  }
+  const U = OMPL.bygg(e.indata, akt, korningar, kropp.fran, kropp.till, kropp.handelser, kropp.installningar, godkanda, alla, forslag);
   return { U, bas: godkanda.map(g => g.id) };
 }
 
@@ -7693,6 +7756,7 @@ async function srLattExcel(o, vald) {
     const tid = m => `${m.start.slice(11, 16)}–${m.slut.slice(11, 16)}`, rt = s => rast[s] ? ` (rast ${rast[s].start.slice(11, 16)}–${rast[s].slut.slice(11, 16)})` : "";
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ["Omplanering", o.namn], ["Period", `${o.fran} – ${o.till}`], ["Alternativ", vald?.punkt != null ? `Punkt ${vald.punkt + 1}` : SR_PROFIL[vald?.profil || "stabilitet"][0]],
+      ["Läge", U.lage === "period" ? "Periodomplanering (ingen mertid eller övertid, saldo mellan perioder)" : "Korttidsfrånvaro"],
       ["Status", "Genomförbar (heuristik i lättversionen, inte bevisat optimal)"], ["Beslut", o.beslut === "godkand" ? "Godkänd som faktisk planering" : o.beslut === "forkastad" ? "Förkastad" : "Inget beslut"],
       [], ["Vakanser före", k.behov.vakanser_fore], ["Vakanser efter", k.behov.vakanser], ["Ändrade pass", k.arbetsmiljo.andrade_pass], ["Berörda personer", k.arbetsmiljo.berorda_personer],
       ["Mertid/övertid (h)", k.ekonomi.mertid_h], ["Vikarietimmar", k.ekonomi.vikarie_h], ["OB (kr)", k.ekonomi.ob_kr], ["Merkostnad (kr, uppskattning)", k.ekonomi.merkostnad_kr],
@@ -7703,6 +7767,9 @@ async function srLattExcel(o, vald) {
       .map(([s, p]) => { const m = U.meta[s]; return [m.datum, DELAR[m.dygnsdel] || m.dygnsdel, tid(m), fore[s] || (m.franvaro ? "frånvaro" : "vakant"), (p || "VAKANT") + (p ? rt(s) : ""), p !== fore[s] ? "ändrad" : ""]; });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Datum", "Dygnsdel", "Tid", "Före", "Efter", ""], ...rader]), "Pass");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Regel", "Person", "Beskrivning"], ...(r.regelkontroll || []).map(b => [b.regel, b.person || "", b.text])]), "Regelkontroll");
+    if (k.saldo) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Medarbetare", "Ingående saldo (h)", "Arbetstid i perioden (h)", "Bas (h)", "Ändring (h)", "Utgående saldo (h)", "Semester och utbildning som arbetstid (h)"],
+      ...Object.entries(k.saldo).sort().map(([pid, x]) => [pid, x.ingaende / 60, x.arbetat / 60, x.bas / 60, x.andring / 60, x.utgaende / 60, x.semester_utbildning / 60].map((v, i) => i ? Math.round(v * 100) / 100 : v)),
+      [], ["Periodomplanering: ingen mertid eller övertid. Skillnaden förs över som saldo till nästa period."]]), "Saldo");
     const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
     await dl.save({ filename: `${(st.enhet?.namn || "enhet").replace(/[^\wåäöÅÄÖ -]/g, "").trim() || "enhet"} – ${o.namn}.xlsx`, data: new Uint8Array(data) });
   } catch (e) { if (e && e.code === "declined") return; meddela(e?.message || "Nedladdningen misslyckades."); }
@@ -7758,7 +7825,7 @@ function srNyttLage(eid) {
     eid, fran: srIso(mandag), till: srIso(sondag),
     handelser: { franvaro: [], vakanser: [], behov: [], las: { pass: [], dagar: [], personer: [] } },
     inst: { vikarier: [], max_extra_minuter_vecka: 540, timkostnad_kr: null, max_extra_minuter_ar: 12000, berakningsperiod_manader: 4,
-      max_snitt_minuter_vecka: 2880, tillat_enstaka_pass: false, ob: true }, tid: 2, vikter: { andringar: 2, kostnad: 1, kontinuitet: 1 },
+      max_snitt_minuter_vecka: 2880, tillat_enstaka_pass: false, ob: true, lage: "period", saldo_minuter: 660, saldo: {} }, tid: 2, vikter: { andringar: 2, kostnad: 1, kontinuitet: 1 },
     forhand: null, fel: null, omp: null, vald: { profil: "stabilitet" }, visa: "efter", panel: null, historik: [],
   };
 }
@@ -7779,9 +7846,11 @@ function srAlternativ() {
 }
 function srPlan() { const a = srAlternativ(); return SR.visa === "efter" && a?.forslag ? a.forslag : srForePlan(); }
 function srKropp() {
-  return { fran: SR.fran, till: SR.till, handelser: SR.handelser, tid_per_steg_s: SR.tid,
-    installningar: { ...SR.inst, timkostnad_kr: SR.inst.timkostnad_kr || null }, vikter: SR.vikter };
+  const inst = { ...SR.inst, timkostnad_kr: SR.inst.timkostnad_kr || null };
+  if (inst.lage !== "period") delete inst.saldo;
+  return { fran: SR.fran, till: SR.till, handelser: SR.handelser, tid_per_steg_s: SR.tid, installningar: inst, vikter: SR.vikter };
 }
+const srPeriod = () => (srUnderlag()?.lage || SR.inst.lage) === "period";
 const srAntalHandelser = () => { const h = SR.handelser; return h.franvaro.length + h.vakanser.length + h.behov.length + h.las.pass.length + h.las.dagar.length + h.las.personer.length; };
 
 async function srForhandsvisa() {
@@ -7852,8 +7921,13 @@ function srRita() {
       <div><label for="sr-fran">Från</label><input type="date" id="sr-fran" value="${SR.fran}" ${o ? "disabled" : ""}></div>
       <div><label for="sr-till">Till</label><input type="date" id="sr-till" value="${SR.till}" ${o ? "disabled" : ""}></div>
       <div class="sr-grund"><span class="dampad liten">Grundschema</span><b>${esc(srGrundText())}</b></div>
+      <div class="sr-lage" role="group" aria-label="Typ av omplanering">${[["period", "Periodomplanering"], ["akut", "Korttidsfrånvaro"]].map(([v, t]) =>
+        `<button class="liten" data-sr="lage" data-v="${v}" aria-pressed="${SR.inst.lage === v}" ${o ? "disabled" : ""}>${t}</button>`).join("")}</div>
       <div class="sr-knappar">${o ? `<button data-sr="ny">${IKON.penna} Ny omplanering</button>` : ""}
         ${!o ? `<button class="guld" data-sr="optimera" ${SR.fel ? "disabled" : ""}>${IKON.spela} Optimera</button>` : ""}</div></div>
+      <p class="dampad liten" style="margin:10px 0 0">${SR.inst.lage === "period"
+        ? `Periodomplanering: grunden justeras inför perioden utifrån kända händelser som semester och utbildning. Ingen mertid eller övertid – arbetstiden räknas över hela perioden och skillnaden förs över som saldo, högst ±${srTim((SR.inst.saldo_minuter ?? 660) / 60)}. Semester och utbildning räknas som arbetstid med passets tid i grundschemat.`
+        : "Korttidsfrånvaro: sjukdom, vård av barn och annat med kort varsel. Extra tid räknas som mertid eller övertid."}</p>
       ${SR.fel ? `<div class="banner dalig" style="margin-top:12px">${IKON.stopp}<div><strong>Kan inte planera om</strong>${esc(SR.fel)}</div></div>` : ""}
       ${o?.status === "fel" ? `<div class="banner dalig" style="margin-top:12px">${IKON.stopp}<div><strong>Beräkningen misslyckades</strong>${esc(o.fel || "")}</div></div>` : ""}
       ${rakna ? `<div class="banner info" style="margin-top:12px"><span class="spinner"></span><div><strong id="sr-steg">${esc(o.steg || "Optimerar …")}</strong>Lösaren prövar alla alternativ med samma hårda regler. Det tar oftast några sekunder.</div></div>` : ""}
@@ -7969,19 +8043,37 @@ function srStorningskort() {
     <form id="sr-vikform" class="sr-mini"><input id="sr-vikid" placeholder="Id-kod, t.ex. V1" maxlength="20" aria-label="Vikariens id-kod">
       <select id="sr-vikdel" aria-label="Dygnsdelar"><option value="morgon,kvall">Dag och kväll</option><option value="morgon">Dag</option><option value="kvall">Kväll</option><option value="natt">Natt</option><option value="morgon,kvall,natt">Alla</option></select>
       <button type="submit" class="liten">Lägg till</button></form>
+    ${srPeriod() ? srSaldokort() : ""}
     <details class="sr-detaljer"><summary>Gränser och beräkning</summary><div class="falt" style="margin-top:10px">
-      <div><label for="sr-mertid">Mertid/övertid per vecka, högst (h)</label><input id="sr-mertid" type="number" min="0" max="20" step="0.5" value="${(SR.inst.max_extra_minuter_vecka ?? 540) / 60}"></div>
+      ${srPeriod() ? `<div><label for="sr-saldoram">Saldo mellan perioder, högst ± (h)</label><input id="sr-saldoram" type="number" min="0" max="40" step="0.5" value="${(SR.inst.saldo_minuter ?? 660) / 60}"></div>`
+        : `<div><label for="sr-mertid">Mertid/övertid per vecka, högst (h)</label><input id="sr-mertid" type="number" min="0" max="20" step="0.5" value="${(SR.inst.max_extra_minuter_vecka ?? 540) / 60}"></div>`}
       <div><label for="sr-timkost">Timkostnad (kr)</label><input id="sr-timkost" type="number" min="1" step="1" value="${SR.inst.timkostnad_kr || ""}" placeholder="300 (schablon)"></div>
       <div><label for="sr-tid">Tid per optimeringssteg (s)</label><input id="sr-tid" type="number" min="0.5" max="20" step="0.5" value="${SR.tid}"></div>
-      <div><label for="sr-ar">Mertid/övertid per kalenderår, högst (h)</label><input id="sr-ar" type="number" min="0" max="500" step="1" value="${(SR.inst.max_extra_minuter_ar ?? 12000) / 60}"></div>
+      ${srPeriod() ? "" : `<div><label for="sr-ar">Mertid/övertid per kalenderår, högst (h)</label><input id="sr-ar" type="number" min="0" max="500" step="1" value="${(SR.inst.max_extra_minuter_ar ?? 12000) / 60}"></div>`}
       <div><label for="sr-snitt">Genomsnitt per vecka, högst (h)</label><input id="sr-snitt" type="number" min="10" max="48" step="0.5" value="${(SR.inst.max_snitt_minuter_vecka ?? 2880) / 60}"></div>
       <div><label for="sr-berp">Beräkningsperiod (månader)</label><input id="sr-berp" type="number" min="1" max="12" step="1" value="${SR.inst.berakningsperiod_manader ?? 4}"></div></div>
-      <p class="dampad liten">Standard enligt arbetstidslagen: högst 200 h mertid eller övertid per kalenderår och högst 48 h i genomsnitt per vecka under fyra månader. Kollektivavtal kan avvika. Mertid och övertid i tidigare godkända omplaneringar räknas in.</p>
+      <p class="dampad liten">${srPeriod() ? "Högst 48 h i genomsnitt per vecka under beräkningsperioden (arbetstidslagen) och högst 48 h en enskild vecka." : "Standard enligt arbetstidslagen: högst 200 h mertid eller övertid per kalenderår och högst 48 h i genomsnitt per vecka under fyra månader. Kollektivavtal kan avvika. Mertid och övertid i tidigare godkända omplaneringar räknas in."}</p>
       <label class="sr-check"><input type="checkbox" id="sr-ob" ${SR.inst.ob !== false ? "checked" : ""}> Räkna OB (AB § 21) i kostnaden</label>
       <label class="sr-check"><input type="checkbox" id="sr-enstaka" ${SR.inst.tillat_enstaka_pass ? "checked" : ""}> Tillåt enstaka extrapass (avvikelse från den lokala regeln om block på minst två dagar)</label>
       <h3>Balanserad profil, vikter</h3><div class="falt">
       ${[["andringar", "Stabilitet"], ["kostnad", "Ekonomi"], ["kontinuitet", "Kontinuitet"]].map(([k, t]) => `<div><label for="sr-v-${k}">${t}: <b id="sr-vv-${k}">${SR.vikter[k]}</b></label><input type="range" id="sr-v-${k}" data-vikt="${k}" min="0" max="5" value="${SR.vikter[k]}"></div>`).join("")}</div></details>
     <p style="margin-top:14px"><button class="guld" data-sr="optimera" style="width:100%" ${SR.fel ? "disabled" : ""}>${IKON.spela} Optimera ${srAntalHandelser() ? `(${srAntalHandelser()} registrerade)` : ""}</button></p></section>`;
+}
+
+function srSaldokort() {
+  const u = srUnderlag(), sal = u?.saldo; if (!sal) return "";
+  const h = m => String(Math.round(m / 6) / 10).replace(".", ",");
+  return `<h3>Saldo in i perioden</h3><p class="dampad liten">Förslag från förra godkända periodomplaneringen; ändra per person, till exempel från tidrapporteringen. Timmar, minus = skuld.</p>
+    <div class="sr-saldo">${Object.entries(sal).map(([pid, x]) => `<label><span>${esc(pid)}${x.arbetstid_minuter ? ` <small class="dampad">${h(x.arbetstid_minuter)} h sem./utb.</small>` : ""}</span>
+      <input type="number" step="0.25" min="-40" max="40" data-saldo="${esc(pid)}" value="${h(x.ingaende).replace(",", ".")}" aria-label="Ingående saldo för ${esc(pid)} i timmar"></label>`).join("")}</div>`;
+}
+
+function srSaldoResultat(k) {
+  if (!k.saldo) return "";
+  const h = m => (m > 0 ? "+" : m < 0 ? "−" : "") + String(Math.abs(Math.round(m / 6) / 10)).replace(".", ",");
+  const rader = Object.entries(k.saldo).filter(([, x]) => x.andring || x.ingaende);
+  return `<div><h3>Saldo till nästa period</h3>${rader.length ? `<ul>${rader.map(([pid, x]) => `<li><span>${esc(pid)} <small class="dampad">${h(x.ingaende)} ${x.andring >= 0 ? "+" : "−"} ${String(Math.abs(Math.round(x.andring / 6) / 10)).replace(".", ",")}</small></span><b class="${Math.abs(x.utgaende) > 600 ? "minus" : ""}">${h(x.utgaende)} h</b></li>`).join("")}</ul>`
+    : `<p class="dampad liten">Alla går jämnt upp: inget saldo förs över.</p>`}</div>`;
 }
 
 function srForeKort() {
@@ -8022,10 +8114,11 @@ function srKonsekvenskort() {
   const rad = (t, v, klass = "") => `<li><span>${t}</span><b class="${klass}">${v}</b></li>`;
   return `<section class="kort"><h2>Konsekvenser</h2><div class="sr-kons">
     <div><h3>Behov</h3><ul>${rad("Vakanta pass", `${f.behov.vakanser} → ${k.behov.vakanser}`, k.behov.vakanser ? "minus" : "plus")}${rad("Täckningsgrad", `${String(k.behov.tackningsgrad).replace(".", ",")} %`)}${rad("Saknad kompetens", k.behov.kompetensbrist, k.behov.kompetensbrist ? "minus" : "")}</ul></div>
-    <div><h3>Arbetsmiljö</h3><ul>${rad("Ändrade pass", k.arbetsmiljo.andrade_pass)}${rad("Berörda medarbetare", k.arbetsmiljo.berorda_personer)}${rad("Med mertid/övertid", k.arbetsmiljo.mertid_personer)}${rad("Kortaste vila, berörda", k.arbetsmiljo.kortaste_vila_h == null ? "–" : srTim(k.arbetsmiljo.kortaste_vila_h))}${rad("Extra helgpass", k.arbetsmiljo.extra_helgpass)}${k.arbetsmiljo.referens_minsta_kvar_h != null ? rad(k.arbetsmiljo.referens_typ === "ar" ? "Minsta kvar av årets mertid/övertid" : "Minsta kvar i beräkningsperioden", srTim(k.arbetsmiljo.referens_minsta_kvar_h), k.arbetsmiljo.referens_minsta_kvar_h < 8 ? "minus" : "") : ""}</ul></div>
-    <div><h3>Ekonomi</h3><ul>${rad("Merkostnad", srKr(k.ekonomi.merkostnad_kr))}${rad("Mertid/övertid", srTim(k.ekonomi.mertid_h))}${rad("Vikarietimmar", srTim(k.ekonomi.vikarie_h))}${k.ekonomi.ob_kr != null ? rad("OB för ändrade pass", srKr(k.ekonomi.ob_kr)) : ""}</ul>
+    <div><h3>Arbetsmiljö</h3><ul>${rad("Ändrade pass", k.arbetsmiljo.andrade_pass)}${rad("Berörda medarbetare", k.arbetsmiljo.berorda_personer)}${k.saldo ? rad("Största saldo efter perioden", srTim(k.saldo_max_h)) : rad("Med mertid/övertid", k.arbetsmiljo.mertid_personer)}${rad("Kortaste vila, berörda", k.arbetsmiljo.kortaste_vila_h == null ? "–" : srTim(k.arbetsmiljo.kortaste_vila_h))}${rad("Extra helgpass", k.arbetsmiljo.extra_helgpass)}${k.arbetsmiljo.referens_minsta_kvar_h != null ? rad(k.arbetsmiljo.referens_typ === "ar" ? "Minsta kvar av årets mertid/övertid" : "Minsta kvar i beräkningsperioden", srTim(k.arbetsmiljo.referens_minsta_kvar_h), k.arbetsmiljo.referens_minsta_kvar_h < 8 ? "minus" : "") : ""}</ul></div>
+    <div><h3>Ekonomi</h3><ul>${rad("Merkostnad", srKr(k.ekonomi.merkostnad_kr))}${k.saldo ? "" : rad("Mertid/övertid", srTim(k.ekonomi.mertid_h))}${rad("Vikarietimmar", srTim(k.ekonomi.vikarie_h))}${k.ekonomi.ob_kr != null ? rad("OB för ändrade pass", srKr(k.ekonomi.ob_kr)) : ""}</ul>
       <p class="dampad liten">Uppskattning${k.ekonomi.ob_kr != null ? " med OB enligt AB § 21" + (k.ekonomi.ob_prognos ? " (delvis prognos, inte avtal)" : "") : " utan OB"}${k.ekonomi.individuell_timkostnad ? ", individuell timkostnad där den finns" : ""}${k.ekonomi.schablon ? `, annars schablon ${k.ekonomi.timkostnad_kr} kr/h` : ""}. Ersätter inte lönesystemet.</p></div>
-    <div><h3>Kvalitet</h3><ul>${rad("Pass med ordinarie personal", `${String(k.kvalitet.ordinarie_andel).replace(".", ",")} %`)}${rad("Vikariepass", k.kvalitet.vikariepass)}</ul></div></div>
+    <div><h3>Kvalitet</h3><ul>${rad("Pass med ordinarie personal", `${String(k.kvalitet.ordinarie_andel).replace(".", ",")} %`)}${rad("Vikariepass", k.kvalitet.vikariepass)}</ul></div>
+    ${srSaldoResultat(k)}</div>
     ${a.regelkontroll?.length ? `<div class="banner dalig" style="margin-top:10px">${IKON.stopp}<div><strong>Regelkontrollen hittade brott</strong>${a.regelkontroll.map(b => esc(b.person + ": " + b.text)).join("<br>")}</div></div>`
       : `<div class="banner ok" style="margin-top:10px">${IKON.ok}<div><strong>Regelkontroll utan brott</strong>Granskad två gånger: inom omplaneringen och av den fristående regelkontrollen (dygnsvila, veckovila, rast och rastens placering).</div></div>`}
     ${srAvvikelser()}</section>`;
@@ -8116,7 +8209,7 @@ function srPanel(innehall) {
   el.querySelector("select, input, button:not([data-sr=stang])")?.focus();
 }
 function srStangPanel() { document.getElementById("sr-panel")?.remove(); }
-const srOrsakVal = (id, utan = []) => `<select id="${id}">${Object.entries(SR_ORSAK).filter(([k]) => !utan.includes(k)).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>`;
+const srOrsakVal = (id, utan = []) => `<select id="${id}">${Object.entries(SR_ORSAK).filter(([k]) => !utan.includes(k)).map(([k, t]) => `<option value="${k}"${SR.inst.lage === "period" && k === "semester" ? " selected" : ""}>${t}</option>`).join("")}</select>`;
 
 function srPassPanel(sid) {
   const m = srUnderlag().meta[sid]; if (!m) return;
@@ -8171,6 +8264,7 @@ document.addEventListener("click", async e => {
       case "person": if (!SR.omp) srPersonPanel(el.dataset.pid); return;
       case "dag": if (!SR.omp) srDagPanel(el.dataset.ds); return;
       case "visa": SR.visa = el.dataset.v; return srRita();
+      case "lage": if (SR.omp) return; SR.inst.lage = el.dataset.v; return srUppdatera();
       case "valj": SR.vald = { profil: el.dataset.profil }; SR.visa = "efter"; return srRita();
       case "punkt": SR.vald = { punkt: +el.dataset.i }; SR.visa = "efter"; return srRita();
       case "franvaro-pass": h.franvaro.push({ pass_id: el.dataset.sid, orsak: $("#sr-orsak").value }); return srUppdatera();
@@ -8254,6 +8348,10 @@ function srBind() {
   num("#sr-berp", v => { SR.inst.berakningsperiod_manader = Math.min(12, Math.max(1, parseInt(v) || 4)); srUppdatera(); });
   const ch = (sel, fn) => { const el = $(sel); if (el) el.onchange = () => fn(el.checked); };
   ch("#sr-ob", v => { SR.inst.ob = v; srUppdatera(); });
+  num("#sr-saldoram", v => { SR.inst.saldo_minuter = Math.min(2400, tim(v)); srUppdatera(); });
+  document.querySelectorAll("[data-saldo]").forEach(el => { el.onchange = () => {
+    const t = parseFloat(String(el.value).replace(",", "."));
+    SR.inst.saldo = { ...(SR.inst.saldo || {}), [el.dataset.saldo]: Number.isFinite(t) ? Math.round(t * 60) : 0 }; srUppdatera(); }; });
   ch("#sr-enstaka", v => { SR.inst.tillat_enstaka_pass = v; srUppdatera(); });
   document.querySelectorAll("[data-vikt]").forEach(el => { el.oninput = () => { SR.vikter[el.dataset.vikt] = +el.value; $("#sr-vv-" + el.dataset.vikt).textContent = el.value; }; });
   document.querySelectorAll(".sr-punkt").forEach(el => { el.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.dispatchEvent(new MouseEvent("click", { bubbles: true })); } }; });

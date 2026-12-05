@@ -71,13 +71,22 @@ const srlPlus = (ds, n) => { const d = new Date(ds + "T12:00:00Z"); d.setUTCDate
 async function srlGodkanda(eid, utom = null) {
   return (await srlLista(eid)).filter(o => o.beslut === "godkand" && o.id !== utom && o.utfall).map(o => ({
     id: o.id, handelser: o.handelser, plan: OMPL.valdPlan(o.utfall, o.vald), meta: o.utfall.underlag.meta, vikarier: o.installningar?.vikarier || [],
-    horisont: o.utfall.underlag.horisont })).filter(g => g.plan);
+    horisont: o.utfall.underlag.horisont, lage: o.installningar?.lage || "akut", till: o.till, utfall: o.utfall, vald: o.vald })).filter(g => g.plan);
 }
 async function srlUnderlag(eid, kropp, utom = null) {
   const e = st.enheter.find(x => x.id === eid) || st.enhet, { akt, korningar } = await srlGrund(eid);
   const alla = await srlGodkanda(eid, utom), k0 = srlPlus(kropp.fran, -21), k1 = srlPlus(kropp.till, 21);
   const godkanda = alla.filter(g => g.horisont[1] > k0 && g.horisont[0] <= k1);
-  const U = OMPL.bygg(e.indata, akt, korningar, kropp.fran, kropp.till, kropp.handelser, kropp.installningar, godkanda, alla);
+  // periodläget: saldoförslag från den senast godkända periodomplaneringen som slutar före perioden
+  let forslag = null;
+  if (kropp.installningar?.lage === "period") {
+    const forra = alla.filter(g => g.lage === "period" && g.till < kropp.fran).sort((a, b) => a.till.localeCompare(b.till)).pop();
+    if (forra) {
+      const r = forra.vald?.punkt != null ? forra.utfall.avvagning?.punkter?.[forra.vald.punkt] : forra.utfall.alternativ?.[forra.vald?.profil || "stabilitet"];
+      forslag = Object.fromEntries(Object.entries(r?.konsekvenser?.saldo || {}).map(([pid, x]) => [pid, x.utgaende]));
+    }
+  }
+  const U = OMPL.bygg(e.indata, akt, korningar, kropp.fran, kropp.till, kropp.handelser, kropp.installningar, godkanda, alla, forslag);
   return { U, bas: godkanda.map(g => g.id) };
 }
 
@@ -152,6 +161,7 @@ async function srLattExcel(o, vald) {
     const tid = m => `${m.start.slice(11, 16)}–${m.slut.slice(11, 16)}`, rt = s => rast[s] ? ` (rast ${rast[s].start.slice(11, 16)}–${rast[s].slut.slice(11, 16)})` : "";
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ["Omplanering", o.namn], ["Period", `${o.fran} – ${o.till}`], ["Alternativ", vald?.punkt != null ? `Punkt ${vald.punkt + 1}` : SR_PROFIL[vald?.profil || "stabilitet"][0]],
+      ["Läge", U.lage === "period" ? "Periodomplanering (ingen mertid eller övertid, saldo mellan perioder)" : "Korttidsfrånvaro"],
       ["Status", "Genomförbar (heuristik i lättversionen, inte bevisat optimal)"], ["Beslut", o.beslut === "godkand" ? "Godkänd som faktisk planering" : o.beslut === "forkastad" ? "Förkastad" : "Inget beslut"],
       [], ["Vakanser före", k.behov.vakanser_fore], ["Vakanser efter", k.behov.vakanser], ["Ändrade pass", k.arbetsmiljo.andrade_pass], ["Berörda personer", k.arbetsmiljo.berorda_personer],
       ["Mertid/övertid (h)", k.ekonomi.mertid_h], ["Vikarietimmar", k.ekonomi.vikarie_h], ["OB (kr)", k.ekonomi.ob_kr], ["Merkostnad (kr, uppskattning)", k.ekonomi.merkostnad_kr],
@@ -162,6 +172,9 @@ async function srLattExcel(o, vald) {
       .map(([s, p]) => { const m = U.meta[s]; return [m.datum, DELAR[m.dygnsdel] || m.dygnsdel, tid(m), fore[s] || (m.franvaro ? "frånvaro" : "vakant"), (p || "VAKANT") + (p ? rt(s) : ""), p !== fore[s] ? "ändrad" : ""]; });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Datum", "Dygnsdel", "Tid", "Före", "Efter", ""], ...rader]), "Pass");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Regel", "Person", "Beskrivning"], ...(r.regelkontroll || []).map(b => [b.regel, b.person || "", b.text])]), "Regelkontroll");
+    if (k.saldo) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Medarbetare", "Ingående saldo (h)", "Arbetstid i perioden (h)", "Bas (h)", "Ändring (h)", "Utgående saldo (h)", "Semester och utbildning som arbetstid (h)"],
+      ...Object.entries(k.saldo).sort().map(([pid, x]) => [pid, x.ingaende / 60, x.arbetat / 60, x.bas / 60, x.andring / 60, x.utgaende / 60, x.semester_utbildning / 60].map((v, i) => i ? Math.round(v * 100) / 100 : v)),
+      [], ["Periodomplanering: ingen mertid eller övertid. Skillnaden förs över som saldo till nästa period."]]), "Saldo");
     const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
     await dl.save({ filename: `${(st.enhet?.namn || "enhet").replace(/[^\wåäöÅÄÖ -]/g, "").trim() || "enhet"} – ${o.namn}.xlsx`, data: new Uint8Array(data) });
   } catch (e) { if (e && e.code === "declined") return; meddela(e?.message || "Nedladdningen misslyckades."); }

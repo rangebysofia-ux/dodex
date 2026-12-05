@@ -946,6 +946,10 @@ class RepairInst(BaseModel):
     # lokal regel om block minst 2 dagar: användaren kan tillåta enstaka extrapass, och det visas som avvikelse
     tillat_enstaka_pass: Optional[bool] = None
     ob: Optional[bool] = None
+    # "akut" (korttidsfrånvaro) eller "period" (omplanering inför en period: ingen mertid/övertid, saldo)
+    lage: Optional[Literal["akut", "period"]] = None
+    saldo_minuter: Optional[int] = Field(default=None, ge=0, le=2400)
+    saldo: Optional[dict[str, int]] = None  # ingående saldo i minuter per id-kod; annars förslag från förra perioden
     vikarier: list[VikarieIn] = Field(default_factory=list, max_length=30)
 
 
@@ -1009,8 +1013,25 @@ def _historik(eid, utom=None):
             continue
         plan = omplanering.vald_plan(o["utfall"], o.get("vald") or {})
         if plan is not None:
-            ut.append({"id": o["id"], "plan": plan, "meta": o["utfall"]["underlag"]["meta"]})
+            ut.append({"id": o["id"], "plan": plan, "meta": o["utfall"]["underlag"]["meta"],
+                       "lage": (o.get("installningar") or {}).get("lage") or "akut"})
     return ut
+
+
+def _saldo_forslag(eid, fran, utom=None):
+    """Utgående saldo per person från den senast godkända periodomplaneringen som slutar före `fran`."""
+    bast = None
+    for o in db.godkanda_omplaneringar(eid, "0000-01-01", "9999-12-31"):
+        if o["id"] == utom or not o.get("utfall") or (o.get("installningar") or {}).get("lage") != "period":
+            continue
+        if o["till"] >= fran.isoformat() or (bast and o["till"] <= bast["till"]):
+            continue
+        bast = o
+    if not bast:
+        return {}
+    r = omplanering.valt_alternativ(bast["utfall"], bast.get("vald") or {})
+    saldo = ((r or {}).get("konsekvenser") or {}).get("saldo") or {}
+    return {pid: x["utgaende"] for pid, x in saldo.items()}
 
 
 def _externa(eid, indata, fran, till, utom=None):
@@ -1058,7 +1079,8 @@ def _underlag(eid, fran, till, handelser, inst):
     till_k = (till + timedelta(days=21)).isoformat()
     godkanda = _godkanda_som_kontext(eid, fran_k, till_k)
     u = omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst, godkanda=godkanda,
-                         historik=_historik(eid), externa=_externa(eid, e["indata"], fran, till))
+                         historik=_historik(eid), externa=_externa(eid, e["indata"], fran, till),
+                         saldo_forslag=_saldo_forslag(eid, fran) if (inst or {}).get("lage") == "period" else None)
     return u, [g["id"] for g in godkanda]
 
 

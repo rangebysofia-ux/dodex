@@ -117,3 +117,20 @@ def test_rast_och_avvikelse(tmp_path, schema):
 def test_fel_pa_svenska(tmp_path, schema):
     js = kor_js(tmp_path, schema, "2026-12-13", "2026-12-07")
     assert js["fel"] == "Slutdatum får inte vara före startdatum."
+
+
+def test_periodomplanering_som_i_python(tmp_path, schema):
+    h = {"franvaro": [{"person": "A1", "fran": "2026-12-08", "till": "2026-12-10", "orsak": "semester"}]}
+    inst = {"lage": "period", "saldo": {"A2": 300, "A3": -600}}
+    u = kor_py(schema, "2026-12-07", "2026-12-13", h, inst)
+    js = kor_js(tmp_path, schema, "2026-12-07", "2026-12-13", h, inst, profiler=("stabilitet", "ekonomi"))
+    assert "fel" not in js, js.get("fel")
+    assert js["underlag"]["lage"] == "period"
+    for pid, x in u["saldo"].items():
+        j = js["underlag"]["saldo"][pid]
+        for k in ("ingaende", "bas_minuter", "arbetstid_minuter", "min_minuter", "max_minuter"):
+            assert j[k] == x[k], (pid, k)
+    for profil, r in js["alternativ"].items():
+        assert smart_repair.kontrollera(u["data"], r["forslag"]) == [], profil  # golv och tak som i Python
+        k = r["konsekvenser"]
+        assert k["ekonomi"]["mertid_h"] == 0 and all(abs(x["utgaende"]) <= 660 for x in k["saldo"].values())

@@ -677,6 +677,12 @@ table.sr-schema tr.vakrad td, table.sr-schema tr.vakrad th { border-top: 2px sol
 .sr-pass.extern { background: var(--yta2); border: 1px solid var(--linje); color: var(--dampad); opacity: .85; }
 .sr-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13.5px; }
 .sr-check input { width: auto; margin-top: 3px; }
+.sr-lage { display: inline-flex; gap: 0; border: 1px solid var(--linje); border-radius: 999px; padding: 2px; }
+.sr-lage button { border: 0; border-radius: 999px; background: transparent; }
+.sr-lage button[aria-pressed="true"] { background: var(--skog); color: #fff; }
+.sr-saldo { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; margin-top: 6px; }
+.sr-saldo label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; margin: 0; }
+.sr-saldo input { width: 74px; text-align: right; }
 .sr-pass.bort span { text-decoration: line-through; }
 .sr-pass.vakant { background: var(--kritisk-bg); color: var(--kritisk); border: 1px dashed var(--kritisk); cursor: default; }
 .sr-kaprad { display: flex; flex-wrap: wrap; gap: 6px; }

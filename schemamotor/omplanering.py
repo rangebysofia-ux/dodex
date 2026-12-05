@@ -48,7 +48,13 @@ STANDARD.update(REFERENS)
 STANDARD.update({
     "tillat_enstaka_pass": False,      # lokal regel: inga nya enstaka arbetsdagar (block minst 2 dagar)
     "ob": True,                        # räkna OB (AB 25 § 21) i kostnaden
+    # "akut": korttidsfrånvaro, extra tid är mertid/övertid. "period": omplanering inför en period av det rullande
+    # grundschemat (användarens beslut 2026-12-05): ingen mertid eller övertid, arbetstiden balanseras över perioden
+    # och skillnaden förs över som saldo till nästa period, högst saldo_minuter åt varje håll.
+    "lage": "akut",
+    "saldo_minuter": 660,              # ±11 h saldo mellan perioder (användarens uppgift)
 })
+LAGEN = ("akut", "period")
 try:
     from zoneinfo import ZoneInfo
     TZ = ZoneInfo("Europe/Stockholm")
@@ -150,6 +156,8 @@ def faktisk_extra(historik):
     """
     per_datum = {}
     for g in historik or []:
+        if g.get("lage") == "period":
+            continue  # periodomplanering är planering inom perioden, inte mertid eller övertid
         arb, plan, datum_ = defaultdict(int), defaultdict(int), set()
         for sid, m in (g.get("meta") or {}).items():
             if not m.get("i_period"):
@@ -186,7 +194,7 @@ def _referensperioder(h0, h1, manader):
 
 
 def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installningar=None, godkanda=None,
-         historik=None, externa=None):
+         historik=None, externa=None, saldo_forslag=None):
     """Bygg Smart Repair-indata och metadata.
 
     handelser: {"franvaro": [{person, fran, till, orsak} | {pass_id, orsak}],
@@ -199,11 +207,17 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
     historik: alla godkända omplaneringar i enheten, [{plan, meta}], för mertid/övertid över längre perioder.
     externa: pass som enhetens medarbetare har i andra enheter, {person: [{id, start, slut, netto, datum,
         dygnsdel, enhet}]} med lokala ISO-tider. De flyttas inte men räknas i vila och arbetstid.
+    saldo_forslag: periodläget, {person: minuter} utgående saldo från förra godkända perioden. Ett saldo i
+        installningar["saldo"] går före förslaget.
     """
     h = handelser or {}
     inst = {**STANDARD, **{k: v for k, v in (installningar or {}).items() if v is not None}}
     if indata.get("timkostnad_kr") and not (installningar or {}).get("timkostnad_kr"):
         inst["timkostnad_kr"] = float(indata["timkostnad_kr"])
+    if inst["lage"] not in LAGEN:
+        raise Omplaneringsfel("Okänt läge för omplaneringen.")
+    period_lage = inst["lage"] == "period"
+    saldo_in = {}
     start, slut = _datum(fran), _datum(till)
     if slut < start:
         raise Omplaneringsfel("Slutdatum får inte vara före startdatum.")
@@ -513,6 +527,32 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
             plan_utanfor[(x["person_id"], i)] += max(0, _grund_pass(x["pass"]) + _sommartid(x["start"], x["slut"]))
     referens = defaultdict(list)
     data_personal = []
+    # periodläget: bas = arbetstid i perioden enligt läget efter störningarna (frånvarons pass räknas inte, så den
+    # som har semester, utbildning eller annan ledighet behöver inte ta igen tiden; semester och utbildning
+    # räknas som arbetstid med passets tid i grundschemat)
+    saldo_bas, saldo_granser, saldo_info = {}, {}, {}
+    if period_lage:
+        egna = (inst.get("saldo") or {})
+        forslag = saldo_forslag or {}
+        ram = int(inst["saldo_minuter"])
+        for pid in personal:
+            bas = sum(m["netto"] for m in slots if m["i_period"] and m["grund"] == pid and not m["franvaro"])
+            kredit = defaultdict(int)
+            for m in slots:
+                if m["i_period"] and m["grund"] == pid and m["franvaro"] and m["franvaro"] not in ("vakans", "vakant_tjanst"):
+                    kredit[m["franvaro"]] += m["netto"]
+            in_ = egna.get(pid)
+            if in_ is None:
+                in_ = forslag.get(pid, 0)
+            try:
+                in_ = int(round(float(in_)))
+            except (TypeError, ValueError):
+                raise Omplaneringsfel(f"Saldot för {pid} måste vara ett tal i minuter.")
+            lo, hi = min(-ram - in_, 0), max(ram - in_, 0)
+            saldo_bas[pid], saldo_granser[pid] = bas, (lo, hi)
+            saldo_info[pid] = {"ingaende": in_, "forslag": int(forslag.get(pid, 0)), "bas_minuter": bas, "kredit": dict(kredit),
+                               "arbetstid_minuter": kredit.get("semester", 0) + kredit.get("utbildning", 0),
+                               "min_minuter": max(0, bas + lo), "max_minuter": bas + hi}
     for pid, bryt, vik in folk:
         fonster = [{"start": lok(d, bryt), "slut": lok(d + 1, bryt), "minuter": smart_repair.DYGNSVILA}
                    for d in range(dagar) if lok(d + 1, bryt) <= H]
@@ -533,13 +573,24 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
             for m in slots:
                 if m["grund"] == pid:
                     vecko[(date.fromisoformat(m["datum"]) - h0).days // 7] += m["netto"]
-            maximum = max(sum(vecko.values()), plan + int(inst["max_extra_minuter_period"]))
-            for w in range(dagar // 7):
-                tak = min(int(inst["max_minuter_vecka"]), vecko_ord[(pid, w)] + int(inst["max_extra_minuter_vecka"]))
-                gr.append({"start": lok(w * 7), "slut": lok((w + 1) * 7), "max_minuter": max(vecko[w], tak)})
-            grad = float(personal[pid].get("grad", 1))
-            faktor = inst["overtidsfaktor"] if grad >= 0.999 else inst["mertidsfaktor"]
-            rate = round(tk_person[pid] * faktor * 100 / 60)
+            if period_lage:
+                # arbetstiden balanseras över perioden: saldo in + (arbetat − bas) ska ligga inom ±saldo_minuter
+                lo, hi = saldo_granser[pid]
+                pa_, pb_ = lok((start - h0).days), lok((slut - h0).days + 1)
+                maximum = sum(vecko.values()) + hi
+                for w in range(dagar // 7):
+                    gr.append({"start": lok(w * 7), "slut": lok((w + 1) * 7), "max_minuter": max(vecko[w], int(inst["max_minuter_vecka"]))})
+                gr.append({"start": pa_, "slut": pb_, "max_minuter": max(0, saldo_bas[pid] + hi)})
+                golv = [{"start": pa_, "slut": pb_, "min_minuter": max(0, saldo_bas[pid] + lo)}] if saldo_bas[pid] + lo > 0 else []
+                rate = 0
+            else:
+                maximum = max(sum(vecko.values()), plan + int(inst["max_extra_minuter_period"]))
+                for w in range(dagar // 7):
+                    tak = min(int(inst["max_minuter_vecka"]), vecko_ord[(pid, w)] + int(inst["max_extra_minuter_vecka"]))
+                    gr.append({"start": lok(w * 7), "slut": lok((w + 1) * 7), "max_minuter": max(vecko[w], tak)})
+                grad = float(personal[pid].get("grad", 1))
+                faktor = inst["overtidsfaktor"] if grad >= 0.999 else inst["mertidsfaktor"]
+                rate = round(tk_person[pid] * faktor * 100 / 60)
             if pid in lasta_personer:
                 maximum = sum(vecko.values())
             # referensperioder: det som redan är använt utanför horisonten minskar utrymmet i den
@@ -551,6 +602,8 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
                 inne = sum(x for (q, d), x in planerat_dag.items() if q == pid and da.isoformat() <= d < db_.isoformat())
                 utanfor_extra = sum(x for d, x in extra_hist.get(pid, {}).items()
                                     if pa.isoformat() <= d < pb.isoformat() and not (h0.isoformat() <= d < h1.isoformat()))
+                if typ == "ar" and period_lage:
+                    continue  # periodomplanering ger ingen mertid eller övertid
                 if typ == "ar":
                     tak_ = int(inst["max_extra_minuter_ar"])
                     kvar = tak_ - utanfor_extra
@@ -571,6 +624,8 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
         rad = {"id": pid, "tillganglig": [[0, H]], "franvaro": [list(x) for x in fr],
                "vilofonster": fonster, "max_arbetsminuter": maximum, "arbetstidsgranser": gr,
                "planerade_minuter": plan, "merkostnad_ore_per_minut": rate}
+        if not vik and period_lage and golv:
+            rad["arbetstidsgolv"] = golv
         if not vik:
             rad["fasta_pass"] = fasta.get(pid, [])
             # lokala regler (inte avtal): högst block_max arbetsdagar i följd, nätter och kvällar i rad, block minst 2 dagar
@@ -707,6 +762,7 @@ def bygg(indata, aktiveringar, korningar, fran, till, handelser=None, installnin
                            if inst["tillat_enstaka_pass"] and int(regl.get("block_min") or 0) >= 2 else []),
             "ob": ob_info, "tidszon": "Europe/Stockholm" if TZ else None, "timkostnad_person": tk_person,
             "rastregel": {"grans": int(regl["rast_grans_minuter"]), "minuter": int(regl["rast_minuter"])},
+            "lage": inst["lage"], "saldo": saldo_info if period_lage else None,
             "indata": indata}
 
 
@@ -890,6 +946,18 @@ def konsekvenser(underlag, fore_plan, efter_plan, resultat=None):
     andrade = [sid for sid in period if efter_plan[sid] != fore_plan[sid]]
     berorda = sorted({efter_plan[s] for s in andrade if efter_plan[s]} | {fore_plan[s] for s in andrade if fore_plan[s]})
     mertid = {pid: te[pid] - planerat[pid] for pid in te if pid not in vik and te[pid] > planerat[pid]}
+    saldo = None
+    if underlag.get("saldo"):
+        # periodomplanering: ingen mertid eller övertid; skillnaden mot basen blir saldo till nästa period
+        mertid = {}
+        arb = Counter()
+        for sid, pid in efter_plan.items():
+            if pid and meta[sid]["i_period"]:
+                arb[pid] += meta[sid]["netto"]
+        saldo = {pid: {"ingaende": x["ingaende"], "andring": arb[pid] - x["bas_minuter"],
+                       "utgaende": x["ingaende"] + arb[pid] - x["bas_minuter"], "arbetat": arb[pid], "bas": x["bas_minuter"],
+                       "semester_utbildning": x["arbetstid_minuter"]}
+                 for pid, x in underlag["saldo"].items()}
     tk = float(inst["timkostnad_kr"])
     tkp = underlag.get("timkostnad_person") or {}
     kr_mertid = sum(m / 60 * tkp.get(p, tk) * (inst["overtidsfaktor"] if grad.get(p, 1) >= 0.999 else inst["mertidsfaktor"])
@@ -897,7 +965,8 @@ def konsekvenser(underlag, fore_plan, efter_plan, resultat=None):
     vik_min = sum(meta[s]["netto"] for s in period if efter_plan[s] in vik)
     kr_vik = sum(meta[s]["netto"] / 60 * tkp.get(efter_plan[s], tk) * inst["vikariefaktor"] for s in period if efter_plan[s] in vik)
     # OB för pass som får en annan person än planerat (den frånvarandes OB ingår inte; den är inte merkostnad här)
-    kr_ob = sum(meta[s].get("ob_kr") or 0 for s in andrade if efter_plan[s] and efter_plan[s] != meta[s]["grund"])
+    kr_ob = sum(meta[s].get("ob_kr") or 0 for s in andrade if efter_plan[s] and efter_plan[s] != meta[s]["grund"]
+                and (saldo is None or efter_plan[s] in vik))  # i periodläget flyttas egen personals OB bara mellan personer
     # referensperioder: minsta kvarvarande utrymme efter planen
     ref_kvar = None
     t0r = date.fromisoformat(underlag["horisont"][0])
@@ -944,6 +1013,8 @@ def konsekvenser(underlag, fore_plan, efter_plan, resultat=None):
         "kvalitet": {"ordinarie_andel": round(100 * len(ordinarie) / max(1, len(bemannade)), 1),
                      "vikariepass": sum(1 for s in period if efter_plan[s] in vik),
                      "kontinuitetspoang": (resultat or {}).get("kontinuitetspoang")},
+        "saldo": saldo,
+        "saldo_max_h": round(max((abs(x["utgaende"]) for x in saldo.values()), default=0) / 60, 1) if saldo else None,
     }
 
 
@@ -1017,7 +1088,7 @@ def vy(underlag):
     """Det gränssnittet behöver av underlaget (utan solverdata och enhetens indata)."""
     return {k: underlag.get(k) for k in ("meta", "t0", "fran", "till", "horisont", "behov", "installningar", "vikarier", "personal",
                                          "externa", "referens", "lediga_helger", "lokala_regler", "avvikelser", "ob", "tidszon",
-                                         "rastregel")}
+                                         "rastregel", "lage", "saldo")}
 
 
 def valt_alternativ(utfall, vald):

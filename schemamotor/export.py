@@ -406,6 +406,8 @@ def smart_repair_excel(omplanering, vald):
     ws.title = "Sammanfattning"
     k = r.get("konsekvenser") or {}
     rader = [("Omplanering", omplanering["namn"]), ("Period", f"{omplanering['fran']} – {omplanering['till']}"),
+             ("Läge", "Periodomplanering (ingen mertid eller övertid, saldo mellan perioder)" if u.get("lage") == "period"
+              else "Korttidsfrånvaro"),
              ("Alternativ", namn), ("Status", r.get("status")),
              ("Optimalitet", "Matematiskt bevisad optimal" if r.get("optimalitet") == "bevisad" or r.get("bevisad")
               else "Genomförbar (inget optimalitetsbevis inom tidsgränsen)"),
@@ -520,6 +522,18 @@ def smart_repair_excel(omplanering, vald):
     for x in r.get("kapacitet") or []:
         w.append([x["datum"], x["veckodag"], DELNAMN.get(x["dygnsdel"], x["dygnsdel"]), x["behov"],
                   fk.get((x["datum"], x["dygnsdel"]), {}).get("bemannade"), x["bemannade"], x["diff"]])
+    if k.get("saldo"):
+        w = wb.create_sheet("Saldo")
+        w.append(["Medarbetare", "Ingående saldo (h)", "Arbetstid i perioden (h)", "Bas (h)", "Ändring (h)",
+                  "Utgående saldo (h)", "Semester och utbildning som arbetstid (h)"])
+        for c in w[1]:
+            c.font = fet
+        for pid, x in sorted(k["saldo"].items()):
+            w.append([pid, round(x["ingaende"] / 60, 2), round(x["arbetat"] / 60, 2), round(x["bas"] / 60, 2),
+                      round(x["andring"] / 60, 2), round(x["utgaende"] / 60, 2), round(x["semester_utbildning"] / 60, 2)])
+        w.append([])
+        w.append(["Periodomplanering: ingen mertid eller övertid. Skillnaden förs över som saldo till nästa period, "
+                  f"högst ±{round(int((u.get('installningar') or {}).get('saldo_minuter', 660)) / 60, 1):g} h."])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
