@@ -245,3 +245,38 @@ def test_behorighet_och_enhetsavgransning(klient, monkeypatch):
     assert k.get(f"/api/smart-repair/{oid}").status_code == 401
     logg = db.revisionslogg(eid)
     assert all(r["anvandare"] != "sl1" or r["handelse"] != "omplanering_godkand" for r in logg)
+
+
+def test_pass_i_annan_enhet_via_anstallnings_id(klient, schema):
+    """Samma anställnings-id i två enheter: passen i den andra enheten syns och räknas i vila och arbetstid."""
+    k, db, eid, kid = klient
+    indata, res = schema
+    ind = copy.deepcopy(db.enhet(eid)["indata"])
+    for p in ind["personal"]:
+        if p["id"] == "A2":
+            p["anstallning"] = "ANST-1"
+    assert k.put(f"/api/enheter/{eid}", json={"namn": "Syntetisk enhet", "indata": ind}).status_code == 200
+    ind2 = copy.deepcopy(indata)
+    for p in ind2["personal"]:
+        if p["id"] == "B1":
+            p["anstallning"] = "ANST-1"  # samma medarbetare heter B1 i den andra enheten
+    e2 = k.post("/api/enheter", json={"namn": "Grannenheten", "indata": ind2}).json()["id"]
+    k2 = k.post(f"/api/enheter/{e2}/importerad-korning", json={"namn": "Grund 2", "indata": ind2, "resultat": res}).json()["id"]
+    assert k.post(f"/api/korningar/{k2}/aktivera", json={"fran_datum": FRAN}).status_code == 201
+    f = k.post(f"/api/enheter/{eid}/smart-repair/forhandsvisa", json={"fran": PERIOD[0], "till": PERIOD[1]}).json()
+    ext = f["underlag"]["externa"]
+    assert set(ext) == {"A2"} and ext["A2"] and all(x["enhet"] == "annan enhet" for x in ext["A2"])
+    # ogiltigt anställnings-id ger ett svenskt felmeddelande
+    ind["personal"][1]["anstallning"] = "Anna Svensson"
+    from schemamotor.modell import kontrollera_indata
+    assert any("id-kod" in f for f in kontrollera_indata(ind))
+
+
+def test_kontolistan_visar_enhetsavgransning(klient):
+    k, db, eid, kid = klient
+    k.post("/api/anvandare", json={"namn": "chef2", "losenord": "chefslosenord2"})
+    k.post("/api/logga-in", json={"anvandare": "chef2", "losenord": "chefslosenord2"})
+    k.post("/api/anvandare", json={"namn": "sl2", "losenord": "schemalosenord2", "roll": "schemalaggare"})
+    assert k.put("/api/anvandare/sl2/enheter", json={"enheter": [eid]}).status_code == 200
+    lista = {u["namn"]: u for u in k.get("/api/anvandare").json()}
+    assert lista["sl2"]["enheter"] == [eid] and lista["chef2"]["enheter"] == []

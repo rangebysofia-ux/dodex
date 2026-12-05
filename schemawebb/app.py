@@ -16,6 +16,7 @@ Miljövariabler:
     SCHEMA_ASSISTENT_MODELL  Claude-modell för assistenten (standard claude-opus-5-5).
 """
 import base64
+from collections import defaultdict
 import copy
 import hashlib
 import hmac
@@ -299,7 +300,8 @@ def lista_anvandare(request: Request):
     s = inloggad(request)
     if db.antal_anvandare() and s["roll"] != "chef":
         raise HTTPException(403, "Bara en chef kan se kontona.")
-    return db.anvandare_lista()
+    # enhetsavgränsning per konto (tom lista = alla enheter; gäller Smart Repair)
+    return [{**u, "enheter": db.anvandarens_enheter(u["namn"])} for u in db.anvandare_lista()]
 
 
 @app.post("/api/anvandare", status_code=201)
@@ -930,12 +932,20 @@ class VikarieIn(BaseModel):
     dygnsdelar: list[Literal["morgon", "kvall", "natt"]] = Field(default_factory=lambda: ["morgon", "kvall"])
     kompetenser: list[str] = Field(default_factory=list)
     max_pass: int = Field(default=5, ge=1, le=10)
+    timkostnad_kr: Optional[float] = Field(default=None, gt=0, le=10000)
 
 
 class RepairInst(BaseModel):
     timkostnad_kr: Optional[float] = Field(default=None, gt=0, le=10000)
     max_extra_minuter_vecka: Optional[int] = Field(default=None, ge=0, le=1200)
     max_extra_minuter_period: Optional[int] = Field(default=None, ge=0, le=4800)
+    # längre referensperioder (ATL som standard; kollektivavtal kan avvika)
+    max_extra_minuter_ar: Optional[int] = Field(default=None, ge=0, le=30000)
+    berakningsperiod_manader: Optional[int] = Field(default=None, ge=1, le=12)
+    max_snitt_minuter_vecka: Optional[int] = Field(default=None, ge=600, le=2880)
+    # lokal regel om block minst 2 dagar: användaren kan tillåta enstaka extrapass, och det visas som avvikelse
+    tillat_enstaka_pass: Optional[bool] = None
+    ob: Optional[bool] = None
     vikarier: list[VikarieIn] = Field(default_factory=list, max_length=30)
 
 
@@ -991,6 +1001,53 @@ def _godkanda_som_kontext(eid, fran, till, utom=None):
     return ut
 
 
+def _historik(eid, utom=None):
+    """Alla godkända omplaneringar i enheten (faktisk planering), för arbetstid över längre perioder."""
+    ut = []
+    for o in db.godkanda_omplaneringar(eid, "0000-01-01", "9999-12-31"):
+        if o["id"] == utom or not o.get("utfall"):
+            continue
+        plan = omplanering.vald_plan(o["utfall"], o.get("vald") or {})
+        if plan is not None:
+            ut.append({"id": o["id"], "plan": plan, "meta": o["utfall"]["underlag"]["meta"]})
+    return ut
+
+
+def _externa(eid, indata, fran, till, utom=None):
+    """Pass som enhetens medarbetare har i andra enheter, kopplade med samma anställnings-id (`anstallning`).
+
+    Grundschemat och godkända omplaneringar i de andra enheterna. Ger {person: [pass]} med lokala tider.
+    Bara tider: den andra enhetens namn och övriga uppgifter tas inte med (kontot kanske inte har behörighet dit).
+    """
+    koppling = {str(p["anstallning"]): p["id"] for p in indata.get("personal") or [] if p.get("anstallning")}
+    if not koppling:
+        return {}
+    ut = defaultdict(list)
+    h0 = fran - timedelta(days=fran.weekday() + 7)
+    h1 = till + timedelta(days=(6 - till.weekday()) + 8)
+    for e in db.enheter():
+        if e["id"] == eid:
+            continue
+        ind = (db.enhet(e["id"]) or {}).get("indata") or {}
+        ihop = {p["id"]: koppling[str(p["anstallning"])] for p in ind.get("personal") or []
+                if p.get("anstallning") and str(p["anstallning"]) in koppling}
+        if not ihop:
+            continue
+        akt = db.aktiveringar(e["id"])
+        if not akt:
+            continue
+        korningar = {a["korning_id"]: db.korning(a["korning_id"]) for a in akt}
+        historik = _historik(e["id"])
+        try:
+            pass_ = omplanering.daterad_plan(akt, korningar, h0, h1, historik)
+        except Exception:
+            continue
+        for x in pass_:
+            if x["person"] in ihop:
+                ut[ihop[x["person"]]].append({**x, "enhet": "annan enhet"})
+    return dict(ut)
+
+
 def _underlag(eid, fran, till, handelser, inst):
     e = db.enhet(eid)
     akt = db.aktiveringar(eid)
@@ -1000,7 +1057,8 @@ def _underlag(eid, fran, till, handelser, inst):
     fran_k = (fran - timedelta(days=21)).isoformat()
     till_k = (till + timedelta(days=21)).isoformat()
     godkanda = _godkanda_som_kontext(eid, fran_k, till_k)
-    u = omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst, godkanda=godkanda)
+    u = omplanering.bygg(e["indata"], akt, korningar, fran, till, handelser, inst, godkanda=godkanda,
+                         historik=_historik(eid), externa=_externa(eid, e["indata"], fran, till))
     return u, [g["id"] for g in godkanda]
 
 

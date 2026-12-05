@@ -420,13 +420,18 @@ def smart_repair_excel(omplanering, vald):
                          ("kortaste_vila_h", "Kortaste vila för berörda (h)"), ("extra_helgpass", "Extra helgpass")):
         rader.append((text, (k.get("arbetsmiljo") or {}).get(nyckel)))
     rader.append(("Ekonomi (uppskattning)", ""))
-    for nyckel, text in (("mertid_h", "Mertid/övertid (h)"), ("vikarie_h", "Vikarietimmar"), ("merkostnad_kr", "Merkostnad (kr)")):
+    for nyckel, text in (("mertid_h", "Mertid/övertid (h)"), ("vikarie_h", "Vikarietimmar"), ("ob_kr", "OB för ändrade pass (kr)"),
+                         ("merkostnad_kr", "Merkostnad (kr)")):
         rader.append((text, (k.get("ekonomi") or {}).get(nyckel)))
     rader.append(("Kvalitet", ""))
     for nyckel, text in (("ordinarie_andel", "Pass med ordinarie personal %"), ("vikariepass", "Vikariepass")):
         rader.append((text, (k.get("kvalitet") or {}).get(nyckel)))
     rader += [("", ""), ("Obs", "Hårda regler (dygnsvila, veckovila, arbetstidsgränser, frånvaro, låsta pass) är villkor och viktas aldrig bort."),
-              ("", "Kostnaden är en uppskattning utan OB och ersätter inte lönesystemet. Grundschemat ändras inte.")]
+              ("", "Lokala regler (lediga helger, dagar i följd, enstaka dagar) följs och kallas inte avtal."),
+              ("", "Kostnaden är en uppskattning med OB enligt AB § 21" + (" (delvis prognos, inte avtal)" if (k.get("ekonomi") or {}).get("ob_prognos") else "")
+               + " och ersätter inte lönesystemet. Grundschemat ändras inte.")]
+    for t in u.get("avvikelser") or []:
+        rader.append(("Avvikelse", t))
     for rad in rader:
         ws.append(list(rad))
         if rad[1] == "" and rad[0]:
@@ -441,7 +446,7 @@ def smart_repair_excel(omplanering, vald):
         d += timedelta(days=1)
     personer = [p["id"] for p in u["personal"]] + [v["id"] for v in u.get("vikarier") or []]
 
-    def blad(titel, plan, markera):
+    def blad(titel, plan, markera, raster=None):
         w = wb.create_sheet(titel)
         w.append(["Medarbetare"] + [f"{DAGNAMN_KORT[date.fromisoformat(x).weekday()]} {x[5:]}" for x in dagar])
         for c in w[1]:
@@ -453,7 +458,9 @@ def smart_repair_excel(omplanering, vald):
             for ds in dagar:
                 pass_ = [sid for sid, p in plan.items() if p == pid and meta[sid]["datum"] == ds]
                 franvarande = [sid for sid, m in meta.items() if m["datum"] == ds and m["grund"] == pid and m["franvaro"]]
-                text = ", ".join(f"{meta[s]['start'][11:16]}–{meta[s]['slut'][11:16]}" for s in pass_)
+                text = ", ".join(f"{meta[s]['start'][11:16]}–{meta[s]['slut'][11:16]}"
+                                 + (f" (rast {raster[s]['start'][11:16]}–{raster[s]['slut'][11:16]})" if (raster or {}).get(s) else "")
+                                 for s in pass_)
                 if franvarande and not pass_:
                     text = ORSAKER.get(meta[franvarande[0]]["franvaro"], "Frånvaro")
                 rad.append(text)
@@ -481,8 +488,8 @@ def smart_repair_excel(omplanering, vald):
                 c.alignment = Alignment(wrap_text=True, vertical="top")
         w.freeze_panes = "B2"
 
-    blad("Före", fore, False)
-    blad("Efter", efter, True)
+    blad("Före", fore, False, utfall["fore"].get("raster"))
+    blad("Efter", efter, True, r.get("raster"))
 
     w = wb.create_sheet("Ändringar")
     w.append(["Datum", "Dygnsdel", "Start", "Slut", "Före", "Efter", "Orsak"])

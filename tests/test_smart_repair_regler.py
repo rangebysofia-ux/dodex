@@ -186,3 +186,71 @@ def test_vikter_valideras():
     with pytest.raises(ValueError):
         reparera(d, "balanserad", vikter={"andringar": -1})
     assert forklara_vakanser(d, {"m1": "A"}) == {}
+
+
+# ---------------------------------------------------------------- lokala regler, pass i andra enheter
+
+def test_pass_i_annan_enhet_ger_vila_och_arbetstid():
+    """B har ett nattpass i en annan enhet natten före. Morgonpasset här bryter dygnsvilan och blir vakans."""
+    d = data([person("A", franvaro=[(3 * DAG, 4 * DAG)]),
+              person("B", fasta_pass=[{"id": "x1", "start": 2 * DAG + 1305, "slut": 3 * DAG + 405, "arbetsminuter": 540}])],
+             [pass_("m3", 3, *M, "A", ["A", "B"])])
+    r = reparera(d)
+    assert r["forslag"]["m3"] is None
+    assert any(x["kod"] in ("DYGNSVILA", "OVERLAPP") for h in r["blockerande"]["m3"] if h["person"] == "B" for x in h["regler"])
+    assert kontrollera(d, {"m3": "B"})
+    # utan passet i den andra enheten går det
+    d["personal"][1].pop("fasta_pass")
+    assert reparera(d)["forslag"]["m3"] == "B"
+
+
+def test_befintligt_brott_bland_fasta_pass_gor_inte_modellen_olosbar():
+    """Två fasta pass med för kort vila mellan sig (redan brott i grundplaneringen) stoppar inte omplaneringen."""
+    d = data([person("A", franvaro=[(5 * DAG, 6 * DAG)]),
+              person("B", fasta_pass=[{"id": "x1", "start": 1 * DAG + 810, "slut": 1 * DAG + 1320, "arbetsminuter": 480},
+                                      {"id": "x2", "start": 2 * DAG + 420, "slut": 2 * DAG + 900, "arbetsminuter": 480}])],
+             [pass_("m5", 5, *M, "A", ["A", "B"])])
+    r = reparera(d)
+    assert r["status"] == "OPTIMAL" and r["forslag"]["m5"] == "B" and not kontrollera(d, r["forslag"])
+
+
+def test_ledig_helg_ar_hard_grupp():
+    """Varannan helg: C är ledig helgen och får inte passet (grupp med max 0). Hellre vakans."""
+    d = data([person("A", franvaro=[(5 * DAG, 6 * DAG)]), person("C")],
+             [pass_("lor", 5, *M, "A", ["A", "C"])],
+             grupper=[{"id": "helg:C:0", "person": "C", "pass": ["lor"], "max": 0, "regel": "HELG",
+                       "text": "ledig helg enligt grundschemat (varannan helg, lokal regel)"}])
+    r = reparera(d)
+    assert r["forslag"]["lor"] is None
+    assert any(x["kod"] == "HELG" for h in r["blockerande"]["lor"] if h["person"] == "C" for x in h["regler"])
+    assert kontrollera(d, {"lor": "C"}) == ["C: ledig helg enligt grundschemat (varannan helg, lokal regel)"]
+    d["grupper"][0]["max"] = 1  # undantag per person: ett extra helgpass
+    assert reparera(d)["forslag"]["lor"] == "C"
+
+
+def test_hogst_fem_arbetsdagar_i_foljd():
+    """B arbetar mån–fre (låst). Lördag vore sjätte dagen i följd: vakans."""
+    pl = [pass_(f"d{i}", i, *M, "B", ["B"], last=True) for i in range(5)]
+    pl.append(pass_("lor", 5, *M, "A", ["A", "B"]))
+    regler = [{"regel": "BLOCK_MAX", "max_i_rad": 5}]
+    d = data([person("A", franvaro=[(5 * DAG, 6 * DAG)]),
+              person("B", dagregler=regler, granser=[], max_min=9000)], pl)
+    d["personal"][1]["vilofonster"] = [w for w in d["personal"][1]["vilofonster"] if w["minuter"] == 660] + \
+        [{"start": 7 * DAG, "slut": 14 * DAG, "minuter": 2160}, {"start": 0, "slut": 7 * DAG + 1, "minuter": 660}]
+    r = reparera(d)
+    assert r["forslag"]["lor"] is None
+    assert any(x["kod"] == "BLOCK_MAX" for h in r["blockerande"]["lor"] if h["person"] == "B" for x in h["regler"])
+
+
+def test_inga_nya_enstaka_arbetsdagar():
+    """BLOCK_MIN: ett extra pass får inte bli en ensam arbetsdag, men gärna förlänga ett block."""
+    pl = [pass_("m3", 3, *M, "A", ["A", "B", "C"]), pass_("b2", 2, *K, "C", ["C"], last=True)]
+    d = data([person("A", franvaro=[(3 * DAG, 4 * DAG)]),
+              person("B", dagregler=[{"regel": "BLOCK_MIN"}]), person("C", dagregler=[{"regel": "BLOCK_MIN"}])],
+             pl, **{})
+    # C arbetar kväll dag 2 och kan inte ta morgon dag 3 (vila); B vore ensam dag
+    r = reparera(d)
+    assert r["forslag"]["m3"] is None
+    assert any(x["kod"] == "BLOCK_MIN" for h in r["blockerande"]["m3"] if h["person"] == "B" for x in h["regler"])
+    d["personal"][1]["dagregler"] = []
+    assert reparera(d)["forslag"]["m3"] == "B"

@@ -1,5 +1,6 @@
 """Bygger light/schema-light.html av sida.html, motor.js, granskning.js, analys.js, de delade
-assistent.js, grafer.js, ob.js och guide.js från webben, och tre testfall.
+assistent.js, grafer.js, ob.js, guide.js och smartrepair.js (med Smart Repair-stilen) från webben,
+omplanering.js och smartrepair_latt.js (Smart Repair i webbläsaren) och tre testfall.
 
 Kör: python light/bygg.py
 """
@@ -14,6 +15,38 @@ NAMN = {"six_week_basic": "Grundfall, sex veckor", "weekend_rotation": "Helgrota
 
 def skydda(text):
     return text.replace("</script", "<\\/script")
+
+
+# Det som lättversionen saknar av webbens stil, för Smart Repair-gränssnittet (smartrepair.js).
+SR_GRUND = """
+:root { --svag: #8f9b97; --kritisk-bg: var(--dalig-bg); --morgon-bg: var(--morgon); --kvall-bg: var(--kvall); --natt-bg: var(--natt);
+  --over-bg: #e2eef6; --skog-2: #24524a; }
+.rubrikrad { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.rubrikrad > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.banner:has(> svg), .banner:has(> .spinner) { display: flex; gap: 10px; align-items: flex-start; }
+.banner > svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+button svg, .knapp svg { width: 16px; height: 16px; vertical-align: -3px; }
+a.knapp { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; font-size: 14px; border: 1px solid var(--linje);
+  background: var(--yta); color: var(--text); border-radius: 7px; padding: 7px 12px; }
+button.guld { background: var(--guld); color: #2b2210; border-color: var(--guld); font-weight: 700; }
+button.guld svg, button.primar svg { margin-right: 4px; }
+.spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+  animation: snurr .8s linear infinite; vertical-align: -1px; margin-right: 6px; flex: none; }
+@keyframes snurr { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.redpanel { position: fixed; z-index: 30; right: 24px; bottom: 24px; width: min(440px, calc(100vw - 32px)); background: var(--yta); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(25,63,56,.22); padding: 18px; border: 1px solid var(--linje); max-height: calc(100vh - 48px); overflow: auto; }
+.redpanel .falt { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+@media (max-width: 640px) { .redpanel { right: 16px; bottom: 16px; } }
+"""
+
+
+def sr_stil():
+    """Smart Repair-blocket ur webbens stil.css, så att båda versionerna ser likadana ut."""
+    css = (HAR.parent / "schemawebb" / "statisk" / "stil.css").read_text(encoding="utf-8")
+    a = css.index("/* ---------- Smart Repair (smartrepair.js)")
+    b = css.index("/* enhetsavgränsning per konto", a)
+    return SR_GRUND + css[a:b]
 
 
 def main():
@@ -40,6 +73,10 @@ def main():
                 .replace("__ENHETSFIL__", skydda((HAR.parent / "schemawebb" / "statisk" / "enhetsfil.js").read_text(encoding="utf-8")))
                 .replace("__BEMANNINGSBALANS__", skydda((HAR.parent / "schemawebb" / "statisk" / "bemanningsbalans.js").read_text(encoding="utf-8")))
                 .replace("__GRAFER__", skydda((HAR.parent / "schemawebb" / "statisk" / "grafer.js").read_text(encoding="utf-8")))
+                .replace("__OMPLANERING__", skydda((HAR / "omplanering.js").read_text(encoding="utf-8")))
+                .replace("__SMARTREPAIR_LATT__", skydda((HAR / "smartrepair_latt.js").read_text(encoding="utf-8")))
+                .replace("__SMARTREPAIR_CSS__", sr_stil())
+                .replace("__SMARTREPAIR__", skydda((HAR.parent / "schemawebb" / "statisk" / "smartrepair.js").read_text(encoding="utf-8")))
                 .replace("__ANALYS__", skydda((HAR / "analys.js").read_text(encoding="utf-8")))
                 .replace("__GRUND__", (HAR.parent / "schemawebb" / "grund_forskola.json").read_text(encoding="utf-8").replace("</", "<\\/"))
                 .replace("__EXEMPEL__", json.dumps(exempel, ensure_ascii=False).replace("</", "<\\/")))

@@ -415,6 +415,138 @@ td:has(> .pass.jourdel-2) { padding-left: 0 !important; }
 .pass.jourdel-2 .jour-band { flex: 4; align-self: center; height: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--jour-kant, #a98bd6) 35%, var(--jour-bg, #ece2f6)); font-size: 11px; line-height: 1; }
 .pass.jourdel-2 .jour-morgon { flex: 5; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--morgon-bg, #f6eac8); box-shadow: inset 0 0 0 1px var(--morgon-kant, #d5b46a); border-radius: 0 8px 8px 0; color: var(--morgon-text, #5e4710); }
 .pass.jourdel-2 .jour-morgon small { font-size: 10px; letter-spacing: -.02em; }
+/* Smart Repair: delad stil från schemawebb/statisk/stil.css, läggs in av bygg.py */
+
+:root { --svag: #8f9b97; --kritisk-bg: var(--dalig-bg); --morgon-bg: var(--morgon); --kvall-bg: var(--kvall); --natt-bg: var(--natt);
+  --over-bg: #e2eef6; --skog-2: #24524a; }
+.rubrikrad { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.rubrikrad > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.banner:has(> svg), .banner:has(> .spinner) { display: flex; gap: 10px; align-items: flex-start; }
+.banner > svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+button svg, .knapp svg { width: 16px; height: 16px; vertical-align: -3px; }
+a.knapp { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; font-size: 14px; border: 1px solid var(--linje);
+  background: var(--yta); color: var(--text); border-radius: 7px; padding: 7px 12px; }
+button.guld { background: var(--guld); color: #2b2210; border-color: var(--guld); font-weight: 700; }
+button.guld svg, button.primar svg { margin-right: 4px; }
+.spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+  animation: snurr .8s linear infinite; vertical-align: -1px; margin-right: 6px; flex: none; }
+@keyframes snurr { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.redpanel { position: fixed; z-index: 30; right: 24px; bottom: 24px; width: min(440px, calc(100vw - 32px)); background: var(--yta); border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(25,63,56,.22); padding: 18px; border: 1px solid var(--linje); max-height: calc(100vh - 48px); overflow: auto; }
+.redpanel .falt { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+@media (max-width: 640px) { .redpanel { right: 16px; bottom: 16px; } }
+/* ---------- Smart Repair (smartrepair.js): schemavyn först, konkreta tider, mjuka toner */
+.sr-periodrad { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+.sr-periodrad > div { min-width: 140px; }
+.sr-periodrad .sr-grund { flex: 1 1 220px; display: flex; flex-direction: column; padding-bottom: 6px; }
+.sr-periodrad .sr-knappar { display: flex; gap: 8px; margin-left: auto; }
+.sr-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.sr-layout > * { display: grid; gap: 20px; min-width: 0; }
+.sr-sida { position: sticky; top: 16px; }
+@media (max-width: 1180px) { .sr-layout { grid-template-columns: 1fr; } .sr-sida { position: static; } }
+.sr-tabell { overflow-x: auto; margin: 14px -6px 0; padding: 0 6px 4px; -webkit-overflow-scrolling: touch; }
+table.sr-schema { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 640px; font-size: 13px; }
+table.sr-schema th, table.sr-schema td { border-bottom: 1px solid var(--rutnat); padding: 4px; vertical-align: top; }
+table.sr-schema td { min-width: 86px; }
+table.sr-schema thead th { position: sticky; top: 0; background: var(--yta); z-index: 1; font-weight: 600; }
+table.sr-schema th:first-child { position: sticky; left: 0; background: var(--yta); z-index: 2; text-align: left; min-width: 104px; }
+table.sr-schema .helg { background: var(--helg); }
+table.sr-schema td.lastdag { box-shadow: inset 0 0 0 2px var(--guld-ljus); }
+table.sr-schema tr.vik th:first-child { color: var(--dampad); }
+table.sr-schema tr.vakrad td, table.sr-schema tr.vakrad th { border-top: 2px solid var(--linje); background: #fdf8f6; }
+.sr-horn { color: var(--dampad); font-size: 12px; }
+.sr-dag, .sr-person { border: 0; background: none; padding: 4px 6px; border-radius: 10px; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; color: var(--text); width: 100%; }
+.sr-dag { flex-direction: row; gap: 5px; align-items: baseline; justify-content: center; color: var(--dampad); }
+.sr-dag b { color: var(--text); }
+.sr-dag:not(:disabled):hover, .sr-person:not(:disabled):hover { background: var(--accent-svag); }
+.sr-dag:disabled, .sr-person:disabled { opacity: 1; cursor: default; }
+.sr-person small { color: var(--dampad); font-size: 11.5px; }
+.sr-pass { display: flex; flex-direction: column; align-items: flex-start; width: 100%; border-radius: 10px; padding: 4px 8px; margin: 0 0 3px; font: 600 12.5px/1.25 var(--sans);
+  border: 1px solid transparent; background: var(--yta2); color: var(--text); text-align: left; position: relative; font-variant-numeric: tabular-nums; }
+.sr-pass em { font-style: normal; font-weight: 500; font-size: 11px; opacity: .85; }
+.sr-pass.morgon { background: var(--morgon-bg); color: var(--morgon-text); border-color: var(--morgon-kant); }
+.sr-pass.kvall { background: var(--kvall-bg); color: var(--kvall-text); border-color: var(--kvall-kant); }
+.sr-pass.natt { background: var(--natt-bg); color: var(--natt-text); border-color: var(--natt-kant); }
+.sr-pass.andrad { box-shadow: 0 0 0 2.5px var(--guld); }
+.sr-pass.andrad::after { content: ""; position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--guld-djup); }
+.sr-pass.last { padding-left: 22px; }
+.sr-pass .sr-las { position: absolute; left: 5px; top: 5px; }
+.sr-las svg { width: 12px; height: 12px; }
+.sr-las { display: inline-flex; color: var(--guld-djup); margin-left: 3px; }
+.sr-pass.franvaro { background: repeating-linear-gradient(135deg, var(--yta2), var(--yta2) 6px, #ebeeea 6px, #ebeeea 12px); color: var(--dampad); border: 1px dashed var(--svag); }
+.sr-pass.franvaro span { text-decoration: line-through; }
+.sr-pass.bort { background: none; border: 1px dashed var(--linje); color: var(--svag); }
+.sr-pass.extern { background: var(--yta2); border: 1px solid var(--linje); color: var(--dampad); opacity: .85; }
+.sr-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13.5px; }
+.sr-check input { width: auto; margin-top: 3px; }
+.sr-pass.bort span { text-decoration: line-through; }
+.sr-pass.vakant { background: var(--kritisk-bg); color: var(--kritisk); border: 1px dashed var(--kritisk); cursor: default; }
+.sr-kaprad { display: flex; flex-wrap: wrap; gap: 6px; }
+.sr-kap { font-size: 12.5px; border-radius: 999px; padding: 3px 10px; background: var(--bra-bg); color: var(--bra); }
+.sr-kap b { margin-right: 5px; }
+.sr-kap.under { background: var(--kritisk-bg); color: var(--kritisk); }
+.sr-kap.over { background: var(--over-bg); color: var(--over); }
+table.sr-kapacitet { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+table.sr-kapacitet th { color: var(--dampad); font-weight: 600; padding: 2px 4px; text-align: center; }
+table.sr-kapacitet th.helg { color: var(--guld-djup); }
+table.sr-kapacitet tbody th { text-align: left; padding-right: 8px; }
+table.sr-kapacitet td { min-width: 34px; height: 28px; text-align: center; border-radius: 8px; font-weight: 700; }
+table.sr-kapacitet td.ok, .sr-prick.ok { background: var(--bra-bg); color: var(--bra); }
+table.sr-kapacitet td.under, .sr-prick.under { background: var(--kritisk-bg); color: var(--kritisk); }
+table.sr-kapacitet td.over, .sr-prick.over { background: var(--over-bg); color: var(--over); }
+.sr-prick { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 3px 0 8px; vertical-align: -1px; }
+.sr-lista, .sr-historik, .sr-vaklista, .sr-hinder { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.sr-lista li { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: var(--yta2); border-radius: 12px; padding: 7px 10px; font-size: 13.5px; }
+.sr-lista li > svg { width: 14px; height: 14px; color: var(--guld-djup); flex: none; }
+.sr-lista li span { flex: 1; }
+.sr-mini { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 8px; }
+.sr-detaljer { margin-top: 14px; }
+.sr-detaljer summary { cursor: pointer; font-weight: 600; color: var(--skog-2); }
+.sr-siffror { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sr-siffror div { background: var(--yta2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; }
+.sr-siffror span { color: var(--dampad); font-size: 12.5px; } .sr-siffror b { font-size: 22px; }
+b.minus { color: var(--kritisk); } b.plus { color: var(--bra); }
+.sr-altgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-top: 14px; }
+.sr-alt { display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; border-radius: 18px; padding: 14px 16px; border: 1.5px solid var(--linje); background: var(--yta); }
+.sr-alt.vald { border-color: var(--skog); background: var(--accent-svag); box-shadow: 0 0 0 1px var(--skog); }
+.sr-alt-rubrik { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 15.5px; }
+.sr-alt small { color: var(--dampad); font-weight: 500; }
+.sr-alt-siffror { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-weight: 500; font-size: 12.5px; color: var(--dampad); margin-top: 4px; }
+.sr-alt-siffror b { color: var(--text); font-size: 15px; margin-right: 3px; }
+.niva.sr-bevisad { background: var(--bra-bg); color: var(--bra); border-color: #c7e0cf; }
+.niva.sr-genomforbar { background: var(--varn-bg); color: var(--varn); border-color: #efdcae; }
+.niva.sr-fel { background: var(--kritisk-bg); color: var(--kritisk); }
+.sr-kons { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.sr-kons h3 { margin-top: 10px; }
+.sr-kons ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+.sr-kons li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; border-bottom: 1px dotted var(--linje); padding: 3px 0; }
+.sr-beslutknappar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sr-vaklista > li { background: var(--yta2); border-radius: 12px; padding: 8px 12px; }
+.sr-vaklista summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sr-hinder { margin-top: 8px; font-size: 13px; }
+.sr-hinder li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sr-hinder li b { min-width: 34px; }
+.niva.sr-r-dygnsvila, .niva.sr-r-veckovila { background: var(--natt-bg); color: var(--natt-text); }
+.niva.sr-r-arbetstid { background: var(--morgon-bg); color: var(--morgon-text); }
+.niva.sr-r-franvaro, .niva.sr-r-behorighet { background: var(--yta); }
+.sr-historik li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--rutnat); padding: 6px 0; }
+svg.sr-avvagning { width: 100%; max-width: 640px; height: auto; display: block; margin-top: 8px; }
+svg.sr-avvagning .axel { stroke: var(--linje); stroke-width: 1.5; }
+svg.sr-avvagning .etikett { fill: var(--dampad); font-size: 12px; }
+svg.sr-avvagning .kurva { fill: none; stroke: var(--kvall); stroke-width: 2; }
+svg.sr-avvagning .sr-punkt { cursor: pointer; }
+svg.sr-avvagning .sr-punkt circle { fill: var(--yta); stroke: var(--kvall); stroke-width: 2.5; }
+svg.sr-avvagning .sr-punkt.vald circle, svg.sr-avvagning .sr-punkt:hover circle { fill: var(--guld); stroke: var(--guld-djup); }
+svg.sr-avvagning .sr-punkt text { font-size: 12px; font-weight: 700; fill: var(--text); }
+@media (max-width: 600px) {
+  .sr-periodrad > div { min-width: 0; flex: 1 1 130px; }
+  .sr-periodrad .sr-knappar { width: 100%; margin-left: 0; } .sr-periodrad .sr-knappar button { flex: 1; }
+  table.sr-schema td { min-width: 78px; } table.sr-schema th:first-child { min-width: 78px; }
+  .sr-mini { grid-template-columns: 1fr; }
+}
+
+
 </style>
 
 <div class="sida" id="sida"><p class="tom">Laddar …</p></div>
@@ -6659,6 +6791,1476 @@ const ANALYS = (() => {
 })();
 if (typeof module !== "undefined") module.exports = ANALYS;
 </script>
+<script>"use strict";
+// Smart Repair i lättversionen: omplanering av ett godkänt och aktiverat grundschema på riktiga datum,
+// helt i webbläsaren. Översättning av schemamotor/omplanering.py (adaptern) med en egen heuristisk sökning
+// i stället för CP-SAT. Samma hårda regler som villkor, aldrig vikter: tillgänglighet och frånvaro, låsta
+// pass, minst 11 h mellan pass, dygnsvila i varje dygnsvilofönster, veckovila 36 h, arbetstid per vecka,
+// period, kalenderår och beräkningsperiod, lediga helger och fredagskväll (lokala regler), dagar i följd,
+// nätter och kvällar i rad samt inga nya enstaka arbetsdagar (lokala regler). Behovet är högsta mjuka nivå:
+// hellre en vakans än ett regelbrott. Resultatet granskas dessutom fristående av granskning.js.
+// Lösningarna märks alltid "Genomförbar": heuristiken bevisar inte optimalitet (det gör webbtjänsten).
+// Bara id-koder, aldrig namn. Används av light/sida.html tillsammans med schemawebb/statisk/smartrepair.js.
+
+const OMPL = (() => {
+  const DELAR = ["morgon", "kvall", "natt"];
+  const DELNAMN = { morgon: "Dag", kvall: "Kväll", natt: "Natt" };
+  const DAGNAMN = ["mån", "tis", "ons", "tor", "fre", "lör", "sön"];
+  const ORSAKER = { sjuk: "Sjuk", vab: "Vård av barn", semester: "Semester", utbildning: "Utbildning", tjanstledig: "Tjänstledig",
+    annan: "Annan frånvaro", vakans: "Vakant", vakant_tjanst: "Vakant tjänst" };
+  const DYGNSVILA = 660;
+  const STANDARD = {
+    timkostnad_kr: 300, mertidsfaktor: 1.0, overtidsfaktor: 1.8, vikariefaktor: 1.15,
+    max_extra_minuter_vecka: 540, max_extra_minuter_period: 1080, max_minuter_vecka: 2880, kontextdagar: 7,
+    max_extra_minuter_ar: 12000, berakningsperiod_manader: 4, max_snitt_minuter_vecka: 2880,
+    tillat_enstaka_pass: false, ob: true,
+  };
+  const REGLER = { veckobryt: "mån 00:00", veckovila_minuter: 2160, rast_grans_minuter: 300, rast_minuter: 30, block_min: 2, block_max: 5,
+    natt_max_i_rad: 3, kvall_max_i_rad: 3, kvall_i_rad_typ: "mjuk", helg_start: "fre 22:00", helg_slut: "mån 06:00",
+    ingen_fredagskvall_fore_ledig_helg: true, morgon_start: "07:00" };
+  const DAGREGLER = { BLOCK_MAX: "arbetsdagar i följd", NATT_I_RAD: "nätter i rad", KVALL_I_RAD: "kvällar i rad" };
+  const MAX_DAGAR = 42;
+  const PROFILTEXT = { stabilitet: "Så få ändrade pass som möjligt", ekonomi: "Lägsta merkostnad",
+    kontinuitet: "Ordinarie personal och samma ansikten", balanserad: "Avvägning mellan stabilitet, ekonomi och kontinuitet" };
+
+  class Fel extends Error {}
+
+  // ---------------------------------------------------------------- datum och tid (dagnummer i UTC, lokal tid Europe/Stockholm)
+  const dagnr = s => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+  const iso = n => new Date(n * 864e5).toISOString().slice(0, 10);
+  const veckodag = n => (new Date(n * 864e5).getUTCDay() + 6) % 7;
+  const hhmm = s => { const [h, m] = String(s).split(":").map(Number); return h * 60 + m; };
+  const klocka = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const lokalIso = (n, minut) => { const d = n + Math.floor(minut / 1440); return `${iso(d)}T${klocka(((minut % 1440) + 1440) % 1440)}`; };
+  const naiv = s => dagnr(s) * 1440 + hhmm(s.slice(11, 16));  // lokala minuter sedan 1970
+  const veckotid = s => { const [d, t] = s.split(" "); return DAGNAMN.indexOf(d) * 1440 + hhmm(t); };
+  let fmt = null;
+  try { fmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Stockholm", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { fmt = null; }
+  const offCache = new Map();
+  function offset(utcMin) {  // minuter som lokal tid ligger före UTC
+    if (!fmt) return 0;
+    const k = Math.floor(utcMin / 60);
+    if (offCache.has(k)) return offCache.get(k);
+    const p = Object.fromEntries(fmt.formatToParts(new Date(k * 3600000)).map(x => [x.type, x.value]));
+    const o = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) / 60000) - k * 60);
+    offCache.set(k, o); return o;
+  }
+  function verklig(lokalMin) {  // lokal minut -> verklig minut (UTC); vid dubbeltimmen gäller den första
+    let u = lokalMin - offset(lokalMin);
+    const o2 = offset(u); if (lokalMin - u !== o2) u = lokalMin - o2;
+    const tidig = lokalMin - offset(lokalMin - 120);  // fold=0 som i Python
+    return offset(tidig) === lokalMin - tidig ? Math.min(u, tidig) : u;
+  }
+  const sommartid = (s, e) => (verklig(naiv(e)) - verklig(naiv(s))) - (naiv(e) - naiv(s));
+  const overlapp = (a, b, c, d) => a < d && c < b;
+
+  // ---------------------------------------------------------------- grundschemat på datum
+  function daterade(akt, korningar, n0, n1) {
+    const sort = [...akt].map(a => ({ ...a, d: dagnr(a.fran_datum) })).sort((x, y) => x.d - y.d || x.id - y.id);
+    const ut = [];
+    for (let n = n0; n <= n1; n++) {
+      const a = [...sort].reverse().find(x => x.d <= n); if (!a) continue;
+      const res = korningar[a.korning_id]?.resultat; if (!res) throw new Fel(`Saknar schema för ${a.korning_id}.`);
+      const N = res.veckor * 7, di = (((n - a.d) % N) + N) % N;
+      for (const [pid, rad] of Object.entries(res.schema)) {
+        const p = rad[di]; if (!p) continue;
+        const s = hhmm(p.start); let e = hhmm(p.slut); if (e <= s) e += 1440;
+        ut.push({ id: `${a.id}:${iso(n)}:${pid}`, person_id: pid, datum: iso(n), start: lokalIso(n, s), slut: lokalIso(n, e),
+          dygnsdel: p.dygnsdel, pass: p, korning_id: a.korning_id });
+      }
+    }
+    return ut;
+  }
+  const grundNetto = p => p.netto || (((hhmm(p.slut) - hhmm(p.start) + 1440) % 1440 || 1440) - (p.rast || 0));
+  function mallFor(res, wd, del, regler) {
+    const c = new Map();
+    const rak = filt => { for (const rad of Object.values(res.schema)) rad.forEach((p, i) => { if (p && p.dygnsdel === del && filt(i)) { const k = JSON.stringify([p.start, p.slut, p.rast || 0, grundNetto(p)]); c.set(k, (c.get(k) || 0) + 1); } }); };
+    rak(i => i % 7 === wd); if (!c.size) rak(() => true);
+    if (c.size) { const [start, slut, rast, netto] = JSON.parse([...c.entries()].sort((a, b) => b[1] - a[1])[0][0]); return { start, slut, rast, netto }; }
+    const std = { morgon: [regler.morgon_start || "07:00", "15:30", 30, 480], kvall: ["13:30", "22:00", 30, 480], natt: ["21:45", "06:45", 0, 540] }[del];
+    return { start: std[0], slut: std[1], rast: std[2], netto: std[3] };
+  }
+  const dagvarden = (v, d) => { if (!v) return {}; const w = veckodag(d), namn = DAGNAMN[w]; return { ...(v.alla || {}), ...(w < 5 ? v.vardag || {} : v.helg || {}), ...(v[namn] || {}) }; };
+
+  // ---------------------------------------------------------------- underlag
+  function bygg(indata, akt, korningar, fran, till, handelser = {}, installningar = {}, godkanda = [], historik = []) {
+    const h = handelser || {};
+    const inst = { ...STANDARD, ...Object.fromEntries(Object.entries(installningar || {}).filter(([, v]) => v != null)) };
+    if (indata.timkostnad_kr && !(installningar || {}).timkostnad_kr) inst.timkostnad_kr = Number(indata.timkostnad_kr);
+    if (!/^\d{4}-\d\d-\d\d$/.test(fran || "") || !/^\d{4}-\d\d-\d\d$/.test(till || "")) throw new Fel("Ogiltigt datum. Använd ÅÅÅÅ-MM-DD.");
+    const start = dagnr(fran), slut = dagnr(till);
+    if (slut < start) throw new Fel("Slutdatum får inte vara före startdatum.");
+    if (slut - start + 1 > MAX_DAGAR) throw new Fel(`Välj en period på högst ${MAX_DAGAR} dagar.`);
+    if (!akt.length) throw new Fel("Inget aktiverat grundschema gäller för perioden. Godkänn och aktivera ett schema först.");
+    const forsta = akt.map(a => a.fran_datum).sort()[0];
+    if (fran < forsta) throw new Fel(`Perioden börjar före det första aktiverade grundschemat (${forsta}).`);
+    const kontext = inst.kontextdagar;
+    const h0 = start - veckodag(start) - kontext;
+    let h1 = slut + (6 - veckodag(slut)) + kontext + 1; h1 += (7 - ((h1 - h0) % 7)) % 7;
+    const dagar = h1 - h0, T0 = verklig(h0 * 1440);
+    const min = s => verklig(naiv(s)) - T0, lok = (d, m = 0) => verklig((h0 + d) * 1440 + m) - T0, H = lok(dagar);
+    const dat = daterade(akt, korningar, h0 - 1, h1 - 1);
+    const regler = { ...REGLER, ...(indata.regler || {}) };
+    const personal = Object.fromEntries(indata.personal.map(p => [p.id, p]));
+    const vikarier = Object.fromEntries((inst.vikarier || []).map(v => [v.id, v]));
+    for (const g of godkanda || []) for (const v of g.vikarier || []) if (!vikarier[v.id]) vikarier[v.id] = v;
+    for (const v in vikarier) if (personal[v]) throw new Fel(`Vikarien ${v} har samma id-kod som en medarbetare.`);
+    const grunddelar = Object.fromEntries(indata.personal.map(p => [p.id, p.dygnsdelar || ["morgon", "kvall"]]));
+    // dygnsbryt: egen, för nattpersonal där nattpassen oftast slutar, annars 15:00 (som granskningen föreslår för dag)
+    const bryt = {};
+    for (const [pid, p] of Object.entries(personal)) {
+      if (p.dygnsbryt) { bryt[pid] = hhmm(p.dygnsbryt); continue; }
+      if (grunddelar[pid].join() === "natt") {
+        const c = new Map(); dat.filter(x => x.person_id === pid).forEach(x => c.set(x.slut.slice(11), (c.get(x.slut.slice(11)) || 0) + 1));
+        bryt[pid] = c.size ? hhmm([...c.entries()].sort((a, b) => b[1] - a[1])[0][0]) : hhmm("06:45");
+      } else bryt[pid] = hhmm(regler.dygnsbryt && regler.dygnsbryt !== "auto" ? regler.dygnsbryt : "15:00");
+    }
+    const vb = veckotid(regler.veckobryt || "mån 00:00"), veckovila = Math.max(2160, regler.veckovila_minuter || 2160);
+
+    // händelser
+    const franvaro = {}, passFranvaro = {}, vakantTjanst = new Set();
+    for (const f of h.franvaro || []) {
+      const orsak = f.orsak || "annan";
+      if (!ORSAKER[orsak]) throw new Fel(`Okänd frånvaroorsak: ${orsak}.`);
+      if (f.pass_id) { passFranvaro[f.pass_id] = orsak; continue; }
+      if (!personal[f.person]) throw new Fel(`Frånvaron gäller en okänd medarbetare: ${f.person}.`);
+      const a = dagnr(f.fran), b = dagnr(f.till || f.fran);
+      if (b < a) throw new Fel("Frånvarons slutdatum är före startdatum.");
+      if (a < start || b > slut) throw new Fel(`Frånvaron för ${f.person} ligger utanför den valda perioden.`);
+      (franvaro[f.person] ||= []).push([lok(a - h0), lok(b - h0 + 1), orsak]);
+    }
+    for (const v of h.vakanser || []) {
+      if (v.pass_id) passFranvaro[v.pass_id] = "vakans";
+      else if (personal[v.person]) vakantTjanst.add(v.person);
+      else throw new Fel("En vakans måste ange ett pass eller en medarbetare.");
+    }
+    const franvaroG = {}, passFranvaroG = {}, override = {}, godkNya = {};
+    for (const g of godkanda || []) {
+      for (const f of g.handelser?.franvaro || []) {
+        if (f.pass_id) passFranvaroG[f.pass_id] = f.orsak || "annan";
+        else if (personal[f.person]) (franvaroG[f.person] ||= []).push([lok(dagnr(f.fran) - h0), lok(dagnr(f.till || f.fran) - h0 + 1), f.orsak || "annan"]);
+      }
+      for (const v of g.handelser?.vakanser || []) if (v.pass_id) passFranvaroG[v.pass_id] = "vakans";
+      for (const [sid, pid] of Object.entries(g.plan || {})) {
+        const gm = g.meta?.[sid]; if (!gm || !gm.i_period) continue;
+        if (pid != null && !personal[pid] && !vikarier[pid]) continue;
+        if (pid === gm.grund && !sid.startsWith("ny:")) continue;
+        override[sid] = pid;
+        if (sid.startsWith("ny:")) godkNya[sid] = gm;
+      }
+    }
+    const las = h.las || {}, lastaPass = new Set(las.pass || []), lastaDagar = new Set(las.dagar || []), lastaPers = new Set(las.personer || []);
+    for (const p of lastaPers) if (!personal[p]) throw new Fel(`Okänd medarbetare att låsa: ${p}.`);
+    const allaId = new Set(dat.map(x => x.id));
+    for (const p of Object.keys(passFranvaro)) if (!allaId.has(p)) throw new Fel(`Okänt pass: ${p}.`);
+
+    // platser
+    const meta = {}, slots = [], planerat = {}, passSparr = {}, veckoOrd = {}, planeratDag = {}, perDagDel = {};
+    const iPeriod = ds => ds >= fran && ds <= till;
+    for (const p of dat) {
+      const a = min(p.start), b = min(p.slut); if (a < 0 || b > H) continue;
+      const del = p.dygnsdel, dst = sommartid(p.start, p.slut), netto = Math.max(0, grundNetto(p.pass) + dst);
+      const ip = iPeriod(p.datum);
+      let person = p.person_id;
+      if (!personal[person]) throw new Fel(`Grundschemat har personen ${person}, som inte finns i enheten.`);
+      planerat[person] = (planerat[person] || 0) + netto;
+      const vk = person + "|" + Math.floor((dagnr(p.datum) - h0) / 7); veckoOrd[vk] = (veckoOrd[vk] || 0) + netto;
+      planeratDag[person + "|" + p.datum] = (planeratDag[person + "|" + p.datum] || 0) + netto;
+      if (passFranvaro[p.id] || (passFranvaroG[p.id] && !(p.id in override))) (passSparr[person] ||= []).push([a, b]);
+      const faktisk = p.id in override;
+      if (faktisk) person = override[p.id];
+      let orsak = passFranvaro[p.id] || null;
+      if (person != null) {
+        if (!orsak && vakantTjanst.has(person) && ip) orsak = "vakant_tjanst";
+        if (!orsak) orsak = (franvaro[person] || []).find(([x, y]) => x <= a && a < y)?.[2] || null;
+        if (!orsak && !faktisk) orsak = passFranvaroG[p.id] || (franvaroG[person] || []).find(([x, y]) => x <= a && a < y)?.[2] || null;
+      }
+      if (!ip && orsak) continue;
+      const jour = del === "jour" || p.pass.jourdel;
+      let last = !ip || !!jour || lastaPass.has(p.id) || lastaDagar.has(p.datum) || lastaPers.has(person);
+      if (last && person == null) { if (!ip) continue; last = false; }
+      if (last && orsak) throw new Fel(`Passet ${p.datum} för ${person} är låst men personen är registrerad som frånvarande. Lås upp passet eller ta bort frånvaron.`);
+      const m = { id: p.id, datum: p.datum, dygnsdel: del, start: p.start, slut: p.slut, netto, rast: p.pass.rast || 0, grund: person,
+        ursprung: faktisk ? "faktisk" : "grundschema", grundschema_person: p.person_id, i_period: ip, last, franvaro: orsak, valfri: false,
+        kompetens: null, helg: veckodag(dagnr(p.datum)) >= 5, mall: null, sommartid: dst };
+      meta[m.id] = m; slots.push(m);
+      if (ip && DELAR.includes(del)) (perDagDel[p.datum + "|" + del] ||= []).push(m);
+    }
+    for (const [sid, gm] of Object.entries(godkNya)) {
+      const a = min(gm.start), b = min(gm.slut); if (a < 0 || b > H) continue;
+      const person = override[sid], ip = iPeriod(gm.datum);
+      if (!ip && person == null) continue;
+      let orsak = null;
+      if (person != null) orsak = passFranvaro[sid] || (franvaro[person] || []).find(([x, y]) => x <= a && a < y)?.[2] || (vakantTjanst.has(person) && ip ? "vakant_tjanst" : null);
+      if (!ip && orsak) continue;
+      const last = !ip || lastaPass.has(sid) || lastaDagar.has(gm.datum) || lastaPers.has(person);
+      if (last && orsak) throw new Fel(`Passet ${gm.datum} för ${person} är låst men personen är registrerad som frånvarande.`);
+      const m = { ...gm, grund: person, ursprung: "faktisk", grundschema_person: null, i_period: ip, last, franvaro: orsak, valfri: false, mall: null };
+      meta[sid] = m; slots.push(m);
+      if (ip && DELAR.includes(m.dygnsdel)) (perDagDel[m.datum + "|" + m.dygnsdel] ||= []).push(m);
+    }
+    // behov och nya platser
+    const andring = {}, extraInfo = {};
+    for (const b of h.behov || []) {
+      if (!DELAR.includes(b.dygnsdel)) throw new Fel(`Okänd dygnsdel: ${b.dygnsdel}.`);
+      if (!iPeriod(b.datum)) throw new Fel(`Behovsändringen ${b.datum} ligger utanför perioden.`);
+      const k = b.datum + "|" + b.dygnsdel; andring[k] = (andring[k] || 0) + (parseInt(b.andring) || 0);
+      if (b.kompetens || b.start) extraInfo[k] = b;
+    }
+    const korningFor = {}; for (const p of dat) korningFor[p.datum] = p.korning_id;
+    const behovDag = {};
+    let nr = 0;
+    for (let n = start; n <= slut; n++) {
+      const ds = iso(n), res = korningar[korningFor[ds]]?.resultat, bas = dagvarden(indata.behov, n);
+      for (const del of DELAR) {
+        const k = ds + "|" + del, ordinarie = Number(bas[del] || 0), behov = Math.max(0, ordinarie + (andring[k] || 0));
+        behovDag[k] = { ordinarie, behov, andring: andring[k] || 0 };
+        let befintliga = perDagDel[k] || [];
+        const saknas = behov - befintliga.length;
+        if (saknas > 0 && res) {
+          const info = extraInfo[k] || {};
+          let mall = mallFor(res, veckodag(n), del, regler);
+          if (info.start && info.slut) { const s = hhmm(info.start); let e = hhmm(info.slut); if (e <= s) e += 1440; const r = e - s > 300 && del !== "natt" ? 30 : 0; mall = { start: info.start, slut: info.slut, rast: r, netto: e - s - r }; }
+          for (let i = 0; i < saknas; i++) {
+            nr++; while (meta[`ny:${ds}:${del}:${nr}`]) nr++;
+            const s = hhmm(mall.start); let e = hhmm(mall.slut); if (e <= s) e += 1440;
+            const ps = lokalIso(n, s), pe = lokalIso(n, e), dst = sommartid(ps, pe);
+            const ny = (andring[k] || 0) > 0 && befintliga.length >= ordinarie;
+            const m = { id: `ny:${ds}:${del}:${nr}`, datum: ds, dygnsdel: del, grundschema_person: null, start: ps, slut: pe,
+              netto: Math.max(0, mall.netto + dst), rast: mall.rast, grund: null, sommartid: dst, ursprung: ny ? "behovsokning" : "vakans_grund",
+              i_period: true, last: false, franvaro: null, valfri: false, kompetens: info.kompetens || null, helg: veckodag(n) >= 5, mall: null };
+            meta[m.id] = m; slots.push(m); befintliga = [...befintliga, m];
+          }
+        } else if (saknas < 0) {
+          [...befintliga].sort((x, y) => (x.last - y.last) || ((x.franvaro == null) - (y.franvaro == null)) || (x.id < y.id ? -1 : 1))
+            .slice(0, -saknas).forEach(m => { if (!m.last) m.valfri = true; });
+        }
+      }
+    }
+
+    // personer: vila, arbetstid, referensperioder, lokala regler
+    const tk = Number(inst.timkostnad_kr), tkPerson = {};
+    const folk = [...Object.keys(personal).map(pid => [pid, false]), ...Object.keys(vikarier).map(v => [v, true])];
+    for (const [pid, vik] of folk) tkPerson[pid] = Number((vik ? vikarier[pid] : personal[pid]).timkostnad_kr || tk);
+    const extraHist = faktiskExtra(historik), perioder = referensperioder(h0, h1, inst.berakningsperiod_manader);
+    const planUtanfor = {};
+    perioder.forEach(([typ, pa, pb], i) => {
+      if (typ !== "berakningsperiod") return;
+      let ref = []; try { ref = daterade(akt, korningar, pa, pb - 1).filter(x => !(dagnr(x.datum) >= h0 && dagnr(x.datum) < h1)); } catch { ref = []; }
+      for (const x of ref) planUtanfor[x.person_id + "|" + i] = (planUtanfor[x.person_id + "|" + i] || 0) + Math.max(0, grundNetto(x.pass) + sommartid(x.start, x.slut));
+    });
+    const P = {}, referens = {};
+    const dagbryt = hhmm("15:00");
+    for (const [pid, vik] of folk) {
+      const b0 = vik ? dagbryt : bryt[pid];
+      const fonster = [];
+      for (let d = 0; d < dagar; d++) if (lok(d + 1, b0) <= H) fonster.push([lok(d, b0), lok(d + 1, b0), DYGNSVILA]);
+      for (let w = 0; w < Math.floor(dagar / 7); w++) if (lok((w + 1) * 7, vb) <= H) fonster.push([lok(w * 7, vb), lok((w + 1) * 7, vb), veckovila]);
+      const gr = []; let maximum, rate = 0, plan = 0;
+      if (vik) {
+        maximum = (vikarier[pid].max_pass || 5) * 600;
+        for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.min(2400, inst.max_minuter_vecka)]);
+      } else {
+        plan = planerat[pid] || 0;
+        const vecko = {};
+        for (const m of slots) if (m.grund === pid) { const w = Math.floor((dagnr(m.datum) - h0) / 7); vecko[w] = (vecko[w] || 0) + m.netto; }
+        const summa = Object.values(vecko).reduce((s, x) => s + x, 0);
+        maximum = Math.max(summa, plan + inst.max_extra_minuter_period);
+        for (let w = 0; w < dagar / 7; w++) gr.push([lok(w * 7), lok((w + 1) * 7), Math.max(vecko[w] || 0, Math.min(inst.max_minuter_vecka, (veckoOrd[pid + "|" + w] || 0) + inst.max_extra_minuter_vecka))]);
+        const faktor = Number(personal[pid].grad ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor;
+        rate = Math.round(tkPerson[pid] * faktor * 100 / 60);
+        if (lastaPers.has(pid)) maximum = summa;
+        perioder.forEach(([typ, pa, pb], i) => {
+          const da = Math.max(pa, h0), db = Math.min(pb, h1); if (da >= db) return;
+          const inne = Object.entries(planeratDag).filter(([k]) => { const [q, d] = k.split("|"); return q === pid && d >= iso(da) && d < iso(db); }).reduce((s, [, x]) => s + x, 0);
+          const utanforExtra = Object.entries(extraHist[pid] || {}).filter(([d]) => d >= iso(pa) && d < iso(pb) && !(d >= iso(h0) && d < iso(h1))).reduce((s, [, x]) => s + x, 0);
+          if (typ === "ar") {
+            const tak = inst.max_extra_minuter_ar, kvar = tak - utanforExtra;
+            gr.push([lok(da - h0), lok(db - h0), Math.max(0, inne + Math.max(0, kvar))]);
+            (referens[pid] ||= []).push({ typ, fran: iso(pa), till: iso(pb - 1), tak_minuter: tak, anvant_minuter: utanforExtra, kvar_minuter: Math.max(0, kvar), planerat_i_horisont: inne });
+          } else {
+            const tak = Math.round(inst.max_snitt_minuter_vecka * (pb - pa) / 7), utanfor = (planUtanfor[pid + "|" + i] || 0) + utanforExtra;
+            gr.push([lok(da - h0), lok(db - h0), Math.max(0, tak - utanfor)]);
+            (referens[pid] ||= []).push({ typ, fran: iso(pa), till: iso(pb - 1), tak_minuter: tak, anvant_minuter: utanfor, kvar_minuter: Math.max(0, tak - utanfor), planerat_i_horisont: inne });
+          }
+        });
+      }
+      const fr = [...(franvaro[pid] || []), ...(franvaroG[pid] || [])].map(([a, b]) => [a, b]).concat(passSparr[pid] || []);
+      if (vakantTjanst.has(pid)) fr.push([lok(start - h0), lok(slut - h0 + 1)]);
+      const dr = [];
+      if (!vik) {
+        if (Number(regler.block_max)) dr.push(["BLOCK_MAX", Number(regler.block_max), null]);
+        if (grunddelar[pid].join() === "natt" && Number(regler.natt_max_i_rad)) dr.push(["NATT_I_RAD", Number(regler.natt_max_i_rad), "natt"]);
+        if (Number(regler.kvall_max_i_rad) && regler.kvall_i_rad_typ === "hard") dr.push(["KVALL_I_RAD", Number(regler.kvall_max_i_rad), "kvall"]);
+        if (Number(regler.block_min) >= 2 && !inst.tillat_enstaka_pass) dr.push(["BLOCK_MIN", 0, null]);
+      }
+      P[pid] = { id: pid, vik, franvaro: fr, fonster, max: maximum, granser: gr, planerat: plan, taxa: rate, dagregler: dr, grupper: [], dagar };
+    }
+    // lediga helger (lokal regel 5b) och ingen fredagskväll före ledig helg (5)
+    const hs = veckotid(regler.helg_start), he = veckotid(regler.helg_slut), ledigaHelger = {};
+    for (const [pid, pers] of Object.entries(personal)) {
+      const extra = Number(pers.extra_helgpass || 0), extraSids = [];
+      for (let w = 0; w < Math.floor(dagar / 7); w++) {
+        const wa = lok(w * 7, hs), wb = Math.min(H, lok((w + 1) * 7, he));
+        if (slots.some(m => m.grund === pid && overlapp(wa, wb, min(m.start), min(m.slut)))) continue;
+        const fre = iso(h0 + w * 7 + 4);
+        (ledigaHelger[pid] ||= []).push(fre);
+        const helgpass = [], fredag = [];
+        for (const m of slots) {
+          if (m.grund === pid || !m.i_period) continue;
+          if (regler.ingen_fredagskvall_fore_ledig_helg && m.datum === fre && (m.dygnsdel === "kvall" || m.dygnsdel === "natt")) fredag.push(m.id);
+          else if (overlapp(wa, wb, min(m.start), min(m.slut))) (extra && veckodag(dagnr(m.datum)) < 5 ? fredag : helgpass).push(m.id);
+        }
+        const vecka = isoVecka(h0 + w * 7);
+        if (fredag.length && extra) P[pid].grupper.push(["fredag:" + w, new Set(fredag), 0, "HELG", `ledig helg vecka ${vecka} enligt grundschemat: inget pass fredag kväll eller in i helgen (lokal regel)`]);
+        else helgpass.push(...fredag);
+        if (helgpass.length) {
+          P[pid].grupper.push(["helg:" + w, new Set(helgpass), extra ? 1 : 0, "HELG", `ledig helg vecka ${vecka} enligt grundschemat (varannan helg, lokal regel)${extra ? "; högst ett extra helgpass" : ""}`]);
+          if (extra) extraSids.push(...helgpass);
+        }
+      }
+      if (extra && extraSids.length) P[pid].grupper.push(["extra_helg", new Set(extraSids), extra, "HELG", `högst ${extra} extra helgpass (undantag för medarbetaren)`]);
+    }
+    // kandidater
+    const komp = {}; for (const p of indata.personal) komp[p.id] = new Set(p.kompetenser || []); for (const v of Object.values(vikarier)) komp[v.id] = new Set(v.kompetenser || []);
+    const delarFor = {}; for (const [pid, d] of Object.entries(grunddelar)) delarFor[pid] = new Set(d); for (const v of Object.values(vikarier)) delarFor[v.id] = new Set(v.dygnsdelar || ["morgon", "kvall"]);
+    const grundDag = {}; for (const m of slots) if (m.grund) (grundDag[m.grund] ||= new Set()).add(m.datum + "|" + m.dygnsdel);
+    const team = Object.fromEntries(indata.personal.map(p => [p.id, p.team || p.hemteam]));
+    const prognos = indata.ob_prognos_procent ?? (typeof OB !== "undefined" ? OB.STANDARD_PROGNOS : 3);
+    const obInfo = { kr: 0, prognos: false, saknar_niva: false };
+    const S = {};
+    for (const m of slots) {
+      const a = min(m.start), b = min(m.slut);
+      let obKr = 0;
+      if (inst.ob && m.i_period && typeof OB !== "undefined") {
+        for (const x of OB.pass(OB.frånText(m.datum), { start: m.start.slice(11, 16), slut: m.slut.slice(11, 16), rast: m.rast }, prognos)) {
+          if (x.niva) { obKr += x.min / 60 * x.niva[x.kat]; if (x.niva.prognos) obInfo.prognos = true; } else obInfo.saknar_niva = true;
+        }
+      }
+      m.ob_kr = Math.round(obKr * 100) / 100;
+      const kand = new Map(), ute = [];
+      for (const [pid, vik] of folk) {
+        if (m.last) { if (pid === m.grund) kand.set(pid, [0, 0]); continue; }
+        if (pid === m.grund) { kand.set(pid, [0, 0]); continue; }
+        if (lastaPers.has(pid)) { ute.push({ person: pid, orsak: "medarbetaren är låst och får inga nya pass" }); continue; }
+        if (!delarFor[pid].has(m.dygnsdel)) { ute.push({ person: pid, orsak: `arbetar inte ${(DELNAMN[m.dygnsdel] || m.dygnsdel).toLowerCase()}` }); continue; }
+        if (m.kompetens && !komp[pid].has(m.kompetens)) { ute.push({ person: pid, orsak: `saknar kompetensen ${m.kompetens}` }); continue; }
+        let cost, kont;
+        if (vik) { cost = Math.round(m.netto * tkPerson[pid] * inst.vikariefaktor * 100 / 60 + obKr * 100); kont = 5; }
+        else {
+          cost = Math.round(obKr * 100);
+          const d = dagnr(m.datum), g = grundDag[pid] || new Set();
+          kont = g.has(iso(d - 1) + "|" + m.dygnsdel) || g.has(iso(d + 1) + "|" + m.dygnsdel) ? 1 : 2;
+          if (m.grund && team[m.grund] && team[pid] && team[m.grund] !== team[pid]) kont += 1;
+        }
+        kand.set(pid, [cost, kont]);
+      }
+      S[m.id] = { id: m.id, a, b, arbete: Math.min(m.netto, Math.max(1, b - a)) || 1, grund: m.grund, last: m.last, valfri: m.valfri,
+        dag: dagnr(m.datum) - h0, del: m.dygnsdel, kand, ute };
+    }
+    const krav = [];
+    for (let n = start; n <= slut; n++) for (const k of indata.kompetenskrav || []) {
+      const per = dagvarden(k.behov, n);
+      for (const [del, antal] of Object.entries(per)) {
+        if (!antal) continue;
+        const ids = slots.filter(m => m.datum === iso(n) && m.dygnsdel === del && !m.valfri).map(m => m.id);
+        if (ids.length) krav.push({ id: `${k.id || k.kompetens}:${iso(n)}:${del}`, pass: ids, personer: new Set(Object.keys(komp).filter(p => komp[p].has(k.kompetens))), minst: Number(antal) });
+      }
+    }
+    return {
+      meta, t0: iso(h0), fran, till, horisont: [iso(h0), iso(h1)],
+      behov: Object.fromEntries(Object.entries(behovDag).map(([k, v]) => [k, v])),
+      installningar: Object.fromEntries(Object.entries(inst).filter(([k]) => k !== "vikarier")), vikarier: Object.values(vikarier),
+      personal: indata.personal.map(p => ({ id: p.id, grad: p.grad ?? 1, dygnsdelar: grunddelar[p.id], kompetenser: [...komp[p.id]].sort(), team: team[p.id] || null })),
+      externa: {}, referens, lediga_helger: ledigaHelger,
+      lokala_regler: { block_max: regler.block_max, natt_max_i_rad: regler.natt_max_i_rad, kvall_max_i_rad: regler.kvall_i_rad_typ === "hard" ? regler.kvall_max_i_rad : null,
+        block_min: inst.tillat_enstaka_pass ? null : regler.block_min, helg: true, fredagskvall: !!regler.ingen_fredagskvall_fore_ledig_helg },
+      avvikelser: inst.tillat_enstaka_pass && Number(regler.block_min) >= 2 ? ["Enstaka extrapass tillåts i den här omplaneringen (lokal regel om block minst 2 dagar är avstängd)."] : [],
+      ob: obInfo, tidszon: fmt ? "Europe/Stockholm" : null, rastregel: { grans: regler.rast_grans_minuter, minuter: regler.rast_minuter },
+      _los: { P, S, krav, H, tkPerson, regler, indata },
+    };
+  }
+  function isoVecka(n) { const d = new Date(n * 864e5), t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const dn = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - dn + 3); const f = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return 1 + Math.round(((t - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7); }
+  function faktiskExtra(historik) {
+    const perDatum = {};
+    for (const g of historik || []) {
+      const arb = {}, plan = {}, datum = new Set();
+      for (const [sid, m] of Object.entries(g.meta || {})) {
+        if (!m.i_period) continue; datum.add(m.datum);
+        const pid = (g.plan || {})[sid];
+        if (pid) arb[pid + "|" + m.datum] = (arb[pid + "|" + m.datum] || 0) + m.netto;
+        if (m.grundschema_person) plan[m.grundschema_person + "|" + m.datum] = (plan[m.grundschema_person + "|" + m.datum] || 0) + m.netto;
+      }
+      for (const d of datum) { perDatum[d] = {}; for (const k of new Set([...Object.keys(arb), ...Object.keys(plan)])) { const [pid, dd] = k.split("|"); if (dd === d) perDatum[d][pid] = Math.max(0, (arb[k] || 0) - (plan[k] || 0)); } }
+    }
+    const ut = {};
+    for (const [d, rad] of Object.entries(perDatum)) for (const [pid, x] of Object.entries(rad)) if (x) (ut[pid] ||= {})[d] = x;
+    return ut;
+  }
+  function referensperioder(h0, h1, manader) {
+    const ut = [], y0 = Number(iso(h0).slice(0, 4)), y1 = Number(iso(h1 - 1).slice(0, 4));
+    for (let y = y0; y <= y1; y++) ut.push(["ar", dagnr(`${y}-01-01`), dagnr(`${y + 1}-01-01`)]);
+    const m = Math.max(1, Math.min(12, Number(manader) || 4)), [y, mm] = iso(h0).split("-").map(Number);
+    let ar = y, man = Math.floor((mm - 1) / m) * m + 1;
+    while (dagnr(`${ar}-${String(man).padStart(2, "0")}-01`) < h1) {
+      const a = dagnr(`${ar}-${String(man).padStart(2, "0")}-01`); let nm = man + m, na = ar; while (nm > 12) { nm -= 12; na++; }
+      ut.push(["berakningsperiod", a, dagnr(`${na}-${String(nm).padStart(2, "0")}-01`)]); ar = na; man = nm;
+    }
+    return ut;
+  }
+
+  // ---------------------------------------------------------------- hårda regler för en person (samma som smart_repair._personfel)
+  function vilaFinns(a, b, minimum, iv) {
+    let cur = a, langst = 0;
+    for (const [s, e] of [...iv].sort((x, y) => x[0] - y[0])) { if (s >= b || e <= a) continue; langst = Math.max(langst, Math.max(a, s) - cur); cur = Math.max(cur, Math.min(b, e)); }
+    return Math.max(langst, b - cur) >= minimum;
+  }
+  function personfel(p, duties) {  // duties: [S]
+    const fel = [], d = [...duties].sort((x, y) => x.a - y.a), konst = d.filter(s => s.last);
+    const sum = l => l.reduce((t, s) => t + s.arbete, 0);
+    const total = sum(d);
+    if (total > Math.max(p.max, sum(konst))) fel.push({ kod: "ARBETSTID", text: `${+(total / 60).toFixed(2)} h arbete, högst ${+(p.max / 60).toFixed(2)} h i perioden` });
+    for (const [a, b, m] of p.granser) {
+      const inne = d.filter(s => a <= s.a && s.a < b), x = sum(inne);
+      if (x > Math.max(m, sum(inne.filter(s => s.last)))) fel.push({ kod: "ARBETSTID", text: `${+(x / 60).toFixed(2)} h ${b - a > 8 * 1440 ? "i referensperioden" : "i veckan"}, högst ${+(m / 60).toFixed(2)} h` });
+    }
+    for (let i = 0; i < d.length; i++) for (let j = i + 1; j < d.length; j++) {
+      const x = d[i], y = d[j]; if (y.a >= x.b + DYGNSVILA) break;
+      if (x.last && y.last) continue;
+      if (y.a < x.b) fel.push({ kod: "OVERLAPP", text: "passen överlappar", par: [x.id, y.id] });
+      else if (j === i + 1 || y.a - x.b < DYGNSVILA) fel.push({ kod: "DYGNSVILA", text: `bara ${((y.a - x.b) / 60).toFixed(1).replace(".", ",")} h vila mellan passen (minst 11 h)`, par: [x.id, y.id] });
+    }
+    for (const [a, b, mn] of p.fonster) {
+      if (vilaFinns(a, b, mn, d.map(s => [s.a, s.b]))) continue;
+      if (!vilaFinns(a, b, mn, konst.map(s => [s.a, s.b]))) continue;
+      fel.push({ kod: mn >= 2160 ? "VECKOVILA" : "DYGNSVILA", text: `ingen sammanhängande vila på ${mn / 60} h i fönstret` });
+    }
+    for (const [gid, sids, mx, regel, text] of p.grupper) {
+      const n = d.filter(s => sids.has(s.id)).length;
+      if (n > Math.max(mx, konst.filter(s => sids.has(s.id)).length)) fel.push({ kod: regel, text, grupp: gid });
+    }
+    for (const [regel, k, del] of p.dagregler) {
+      if (regel === "BLOCK_MIN") {
+        const arb = new Set(d.map(s => s.dag));
+        for (const s of d) if (s.grund !== p.id && !s.last && s.dag > 0 && s.dag < p.dagar - 1 && !arb.has(s.dag - 1) && !arb.has(s.dag + 1))
+          fel.push({ kod: "BLOCK_MIN", text: "enstaka arbetsdag (block minst 2 dagar, lokal regel)", pass: s.id });
+        continue;
+      }
+      const dagar = [...new Set(d.filter(s => !del || s.del === del).map(s => s.dag))].sort((x, y) => x - y);
+      const kd = new Set(konst.filter(s => !del || s.del === del).map(s => s.dag));
+      let i = 0;
+      while (i < dagar.length) {
+        let j = i; while (j + 1 < dagar.length && dagar[j + 1] === dagar[j] + 1) j++;
+        const langd = j - i + 1, d0 = dagar[i];
+        if (langd > k) {
+          let bryter = false;
+          for (let o = 0; o + k < langd && !bryter; o++) for (let q = 0; q <= k; q++) if (!kd.has(d0 + o + q)) { bryter = true; break; }
+          if (bryter) fel.push({ kod: regel, text: `${langd} ${DAGREGLER[regel]} (högst ${k}, lokal regel)` });
+        }
+        i = j + 1;
+      }
+    }
+    return fel;
+  }
+  const tillaten = (p, s) => !p.franvaro.some(([x, y]) => overlapp(s.a, s.b, x, y));
+
+  // ---------------------------------------------------------------- heuristisk sökning
+  function los(U, profil = "stabilitet", sekunder = 2, vikter = null) {
+    const t0 = Date.now(), slut = t0 + Math.max(0.2, sekunder) * 1000;
+    const { P, S } = U._los, w = { andringar: 2, kostnad: 1, kontinuitet: 1, ...(vikter || {}) };
+    const plan = {}, duties = {};
+    for (const pid in P) duties[pid] = [];
+    for (const [sid, m] of Object.entries(U.meta)) { plan[sid] = m.franvaro ? null : m.grund; if (plan[sid]) duties[plan[sid]].push(S[sid]); }
+    const tid = pid => duties[pid].reduce((t, s) => t + s.arbete, 0);
+    const ok = (pid, extra, bort = null) => {
+      const l = duties[pid].filter(s => s !== bort).concat(extra ? [extra] : []);
+      return !personfel(P[pid], l).length;
+    };
+    const kandidater = s => [...s.kand.keys()].filter(pid => tillaten(P[pid], s));
+    const kostnadFor = (pid, s) => { const p = P[pid]; const [c] = s.kand.get(pid); const t = tid(pid); return c + p.taxa * (Math.max(0, t + s.arbete - p.planerat) - Math.max(0, t - p.planerat)); };
+    const poang = (pid, s) => {
+      const [, kont] = s.kand.get(pid), kost = kostnadFor(pid, s), andr = pid === s.grund ? 0 : 1;
+      const kompBonus = kravGrupp[s.id]?.some(k => k.personer.has(pid) && saknas(k) > 0) ? -1e9 : 0;
+      if (profil === "ekonomi") return kompBonus + kost * 10 + andr * 1e-3 + kont * 1e-6;
+      if (profil === "kontinuitet") return kompBonus + kont * 1e8 + andr * 1e7 + kost * 1e-3;
+      if (profil === "balanserad") return kompBonus + w.andringar * andr * 1000 + w.kostnad * kost / 50 + w.kontinuitet * kont * 300;
+      return kompBonus + andr * 1e9 + kost + kont * 1e-3;
+    };
+    const kravGrupp = {};
+    for (const k of U._los.krav) for (const sid of k.pass) (kravGrupp[sid] ||= []).push(k);
+    const saknas = k => k.minst - k.pass.filter(sid => k.personer.has(plan[sid])).length;
+    const satt = (sid, pid) => { const s = S[sid], gammal = plan[sid]; if (gammal) duties[gammal] = duties[gammal].filter(x => x !== s); plan[sid] = pid; if (pid) duties[pid].push(s); };
+    const vakanta = () => Object.keys(plan).filter(sid => plan[sid] == null && !S[sid].valfri && !S[sid].last && U.meta[sid].i_period)
+      .sort((x, y) => kandidater(S[x]).length - kandidater(S[y]).length || S[x].a - S[y].a);
+    // 1) direkt insättning; 2) bytkedjor: kandidaten lämnar ett av sina pass, som i sin tur placeras (rekursivt, djup 3)
+    const flyttbara = (pid, s) => duties[pid].filter(t => !t.last && t !== s && U.meta[t.id].i_period && Math.abs(t.a - s.a) < 8 * 1440)
+      .sort((x, y) => (y.valfri - x.valfri) || Math.abs(x.a - s.a) - Math.abs(y.a - s.a));
+    function placera(s, djup, besokta, slump) {
+      const kand = kandidater(s).filter(pid => !besokta.has(pid)).sort((x, y) => poang(x, s) - poang(y, s) + (slump ? (Math.random() - 0.5) * slump : 0));
+      const direkt = kand.find(pid => ok(pid, s));
+      if (direkt) { satt(s.id, direkt); return true; }
+      if (djup <= 0 || Date.now() > slut) return false;
+      for (const pid of kand) {
+        for (const t of flyttbara(pid, s)) {
+          if (Date.now() > slut) return false;
+          if (!ok(pid, s, t)) continue;
+          satt(t.id, null); satt(s.id, pid);
+          if (t.valfri) return true;  // överbemannat pass: personen kan släppas utan ersättare
+          const b2 = new Set(besokta); b2.add(pid);
+          if (placera(t, djup - 1, b2, slump)) return true;
+          satt(s.id, null); satt(t.id, pid);
+        }
+      }
+      return false;
+    }
+    const kor = slump => {
+      let andrat = true, varv = 0;
+      while (andrat && Date.now() < slut && varv++ < 4) {
+        andrat = false;
+        const l = vakanta(); if (slump) l.sort(() => Math.random() - 0.5);
+        for (const sid of l) { if (Date.now() > slut) break; if (plan[sid] == null && placera(S[sid], 3, new Set(), slump)) andrat = true; }
+      }
+    };
+    const varde = () => { const v = vakanta().length, k = U._los.krav.reduce((t, x) => t + Math.max(0, saknas(x)), 0);
+      let m = 0; for (const [sid, pid] of Object.entries(plan)) if (pid && pid !== S[sid].grund) m += poang(pid, S[sid]) - (S[sid].grund && S[sid].kand.has(S[sid].grund) ? 0 : 0);
+      return [v, k, m]; };
+    const battreAn = (x, y) => x[0] < y[0] || (x[0] === y[0] && (x[1] < y[1] || (x[1] === y[1] && x[2] < y[2] - 1e-6)));
+    kor(0);
+    let bast = { ...plan }, bastV = varde();
+    const start = { ...Object.fromEntries(Object.entries(U.meta).map(([sid, m]) => [sid, m.franvaro ? null : m.grund])) };
+    // omstarter med slumpad ordning inom tidsgränsen, så länge det finns vakanser kvar
+    let n = 0;
+    while (bastV[0] > 0 && Date.now() < slut - 50 && n++ < 200) {
+      for (const sid of Object.keys(plan)) satt(sid, start[sid]);
+      kor(n % 2 ? 3 : 1e3);
+      const v = varde(); if (battreAn(v, bastV)) { bast = { ...plan }; bastV = v; }
+    }
+    for (const sid of Object.keys(plan)) satt(sid, bast[sid]);
+    // 3) förbättring: byt person på ändrade pass om profilens mål blir bättre och reglerna håller
+    if (profil !== "stabilitet") {
+      let battre = true;
+      while (battre && Date.now() < slut) {
+        battre = false;
+        for (const sid of Object.keys(plan)) {
+          const s = S[sid], nu = plan[sid];
+          if (!nu || s.last || nu === s.grund || !U.meta[sid].i_period) continue;
+          satt(sid, null);
+          const kand = kandidater(s).sort((x, y) => poang(x, s) - poang(y, s));
+          const bast = kand.find(pid => ok(pid, s));
+          satt(sid, bast && poang(bast, s) < poang(nu, s) - 1e-9 ? bast : nu);
+          if (plan[sid] !== nu) battre = true;
+        }
+      }
+    }
+    return { plan, sekunder: Math.round((Date.now() - t0) / 10) / 100 };
+  }
+
+  function kontrollera(U, plan) {
+    const { P, S } = U._los, per = {}, fel = [];
+    for (const [sid, pid] of Object.entries(plan)) {
+      const s = S[sid];
+      if (s.last && pid !== s.grund) fel.push(`${sid}: låst pass ändrat`);
+      if (!pid) continue;
+      if (!s.kand.has(pid) || !tillaten(P[pid], s)) { fel.push(`${sid}: otillåten kandidat`); continue; }
+      (per[pid] ||= []).push(s);
+    }
+    for (const pid in P) for (const f of personfel(P[pid], per[pid] || [])) fel.push(`${pid}: ${f.text}`);
+    return fel;
+  }
+  function kompetensbrist(U, plan) {
+    return U._los.krav.map(k => ({ krav: k.id, saknas: k.minst - k.pass.filter(s => k.personer.has(plan[s])).length, pass: k.pass })).filter(x => x.saknas > 0);
+  }
+  function kostnad(U, plan) {
+    const { P, S } = U._los; let summa = 0; const t = {};
+    for (const [sid, pid] of Object.entries(plan)) if (pid) { summa += S[sid].kand.get(pid)?.[0] || 0; t[pid] = (t[pid] || 0) + S[sid].arbete; }
+    for (const p of Object.values(P)) if (p.taxa) summa += p.taxa * Math.max(0, (t[p.id] || 0) - p.planerat);
+    return summa;
+  }
+  function forklara(U, plan, maxPersoner = 12) {
+    const { P, S } = U._los, per = {}, ut = {};
+    for (const [sid, pid] of Object.entries(plan)) if (pid) (per[pid] ||= []).push(S[sid]);
+    for (const [sid, pid] of Object.entries(plan)) {
+      const s = S[sid]; if (pid || s.valfri || !U.meta[sid].i_period) continue;
+      const rader = [], ute = Object.fromEntries(s.ute.map(u => [u.person, u.orsak]));
+      for (const c of Object.keys(P).sort()) {
+        if (!s.kand.has(c)) { if (ute[c]) rader.push({ person: c, regler: [{ kod: "BEHORIGHET", text: ute[c] }] }); continue; }
+        if (!tillaten(P[c], s)) { rader.push({ person: c, regler: [{ kod: "FRANVARO", text: "frånvarande eller inte tillgänglig" }] }); continue; }
+        const f = personfel(P[c], (per[c] || []).concat([s])).filter(x => !x.par || x.par.includes(sid)).map(x => {
+          if (x.par) { const annat = x.par[0] === sid ? x.par[1] : x.par[0]; return { kod: x.kod, text: `${x.text} (${annat}${S[annat]?.last ? ", låst" : ""})`, pass: annat }; }
+          return { kod: x.kod, text: x.text };
+        });
+        rader.push({ person: c, regler: f.length ? f : [{ kod: "BYTE", text: "inget direkt hinder; lättversionen prövar bara enkla byten – prova webbtjänsten för en bevisad lösning" }] });
+      }
+      ut[sid] = rader.slice(0, maxPersoner);
+    }
+    return ut;
+  }
+
+  // ---------------------------------------------------------------- fristående granskning, rast, kapacitet och konsekvenser
+  function granskaPlan(U, plan) {
+    if (typeof GRANSKNING === "undefined") return [];
+    const t0 = dagnr(U.horisont[0]), dagar = dagnr(U.horisont[1]) - t0;
+    const personal = U.personal.map(p => ({ id: p.id, grad: p.grad, dygnsdelar: p.dygnsdelar })).concat(U.vikarier.map(v => ({ id: v.id, grad: 1, dygnsdelar: v.dygnsdelar || ["morgon", "kvall"] })));
+    const schema = Object.fromEntries(personal.map(p => [p.id, Array(dagar).fill(null)]));
+    for (const [sid, pid] of Object.entries(plan)) {
+      if (!pid) continue; const m = U.meta[sid], d = dagnr(m.datum) - t0; if (d < 0 || d >= dagar) continue;
+      schema[pid][d] = { start: m.start.slice(11, 16), slut: m.slut.slice(11, 16), dygnsdel: m.dygnsdel, rast: m.rast, netto: m.netto, maltidsuppehall: m.dygnsdel === "natt" && !m.rast };
+    }
+    const g = GRANSKNING.kontrollera({ veckor: dagar / 7, cykliskt: false, personal, regler: U._los.indata.regler || {}, behov: {} }, { schema });
+    return g.brott.filter(b => ["DYGNSVILA", "VECKOVILA", "RAST"].includes(b.regel));
+  }
+  function placeraRaster(U, plan, steg = 15) {
+    const grans = U.rastregel?.grans || 300, ut = {}, lagda = {}, T0 = verklig(dagnr(U.horisont[0]) * 1440), mi = s => verklig(naiv(s)) - T0;
+    const k = [];
+    for (const [sid, pid] of Object.entries(plan)) { const m = U.meta[sid]; if (!pid || !m.i_period || !m.rast) continue;
+      const a = mi(m.start), b = mi(m.slut), r = m.rast; k.push([Math.min(a + grans, b - r) - Math.max(a, b - r - grans), sid, a, b, r]); }
+    k.sort((x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : 1));
+    for (const [, sid, a, b, r] of k) {
+      const m = U.meta[sid], tidigast = Math.max(a, b - r - grans), senast = Math.min(a + grans, b - r);
+      if (tidigast > senast) { ut[sid] = null; continue; }
+      const mitt = Math.floor((a + b - r) / 2), val = []; for (let t = tidigast; t <= senast; t += steg) val.push(t); if (!val.includes(senast)) val.push(senast);
+      const nyckel = m.datum + "|" + m.dygnsdel, l = (lagda[nyckel] ||= []);
+      const basta = val.reduce((bv, t) => { const v = [l.filter(([x, y]) => x < t + r && t < y).length, Math.abs(t - mitt)]; return !bv || v[0] < bv[1][0] || (v[0] === bv[1][0] && v[1] < bv[1][1]) ? [t, v] : bv; }, null)[0];
+      l.push([basta, basta + r]);
+      const s0 = naiv(m.start) - a;  // lokal minut för passets start minus verklig: lokal = verklig + s0 inom passet (utan sommartidsbyte mitt i rasten)
+      const ls = basta + s0, n = Math.floor(ls / 1440);
+      ut[sid] = { start: lokalIso(n, ls - n * 1440), slut: lokalIso(Math.floor((ls + r) / 1440), ls + r - Math.floor((ls + r) / 1440) * 1440) };
+    }
+    return ut;
+  }
+  function granskaRaster(U, plan, raster) {
+    const grans = U.rastregel?.grans || 300, fel = [];
+    for (const [sid, pid] of Object.entries(plan)) {
+      const m = U.meta[sid]; if (!pid || !m.i_period) continue;
+      const a = naiv(m.start), b = naiv(m.slut), r = raster?.[sid];
+      const txt = `${m.datum} ${m.start.slice(11, 16)}–${m.slut.slice(11, 16)}`;
+      if (!m.rast) { if (b - a > grans && m.dygnsdel !== "natt") fel.push({ regel: "RAST", niva: "lag", person: pid, text: `${txt}: över ${grans / 60} h utan rast.` }); continue; }
+      if (!r) { fel.push({ regel: "RAST", niva: "lag", person: pid, text: `${txt}: rasten kan inte placeras.` }); continue; }
+      const ra = naiv(r.start), rb = naiv(r.slut);
+      if (ra < a || rb > b || rb - ra < m.rast || ra - a > grans || b - rb > grans) fel.push({ regel: "RAST", niva: "lag", person: pid, text: `${txt}: rasten ${r.start.slice(11, 16)}–${r.slut.slice(11, 16)} ger arbete över ${grans / 60} h i följd.` });
+    }
+    return fel;
+  }
+  function fore(U) { return Object.fromEntries(Object.entries(U.meta).map(([sid, m]) => [sid, m.franvaro ? null : m.grund])); }
+  function kapacitet(U, plan) {
+    const n = {};
+    for (const [sid, pid] of Object.entries(plan)) { const m = U.meta[sid]; if (pid && m.i_period && DELAR.includes(m.dygnsdel)) n[m.datum + "|" + m.dygnsdel] = (n[m.datum + "|" + m.dygnsdel] || 0) + 1; }
+    return Object.entries(U.behov).sort().map(([k, b]) => { const [ds, del] = k.split("|"); const x = n[k] || 0;
+      return { datum: ds, dygnsdel: del, helg: veckodag(dagnr(ds)) >= 5, veckodag: DAGNAMN[veckodag(dagnr(ds))], behov: b.behov, ordinarie_behov: b.ordinarie, bemannade: x, diff: x - b.behov }; });
+  }
+  function sammanfattaKap(rader) {
+    const ut = {};
+    for (const [g, f] of [["dag", r => r.dygnsdel === "morgon" && !r.helg], ["kvall", r => r.dygnsdel === "kvall" && !r.helg], ["natt", r => r.dygnsdel === "natt" && !r.helg], ["helg", r => r.helg]]) {
+      const v = rader.filter(f); ut[g] = { under: v.reduce((s, r) => s + Math.max(0, -r.diff), 0), over: v.reduce((s, r) => s + Math.max(0, r.diff), 0), behov: v.reduce((s, r) => s + r.behov, 0) };
+    }
+    return ut;
+  }
+  function konsekvenser(U, f, e, r = null) {
+    const meta = U.meta, inst = U.installningar, period = Object.keys(meta).filter(s => meta[s].i_period), vik = new Set(U.vikarier.map(v => v.id));
+    const grad = Object.fromEntries(U.personal.map(p => [p.id, Number(p.grad)])), tkp = U._los.tkPerson, tk = Number(inst.timkostnad_kr);
+    const tid = plan => { const t = {}; for (const [s, p] of Object.entries(plan)) if (p) t[p] = (t[p] || 0) + meta[s].netto; return t; };
+    const vak = plan => period.filter(s => plan[s] == null && !meta[s].valfri);
+    const te = tid(e), planerat = {};
+    for (const m of Object.values(meta)) { const o = m.grundschema_person !== undefined ? m.grundschema_person : m.grund; if (o) planerat[o] = (planerat[o] || 0) + m.netto; }
+    const andrade = period.filter(s => e[s] !== f[s]);
+    const berorda = [...new Set(andrade.flatMap(s => [e[s], f[s]]).filter(Boolean))].sort();
+    const mertid = Object.fromEntries(Object.entries(te).filter(([p, t]) => !vik.has(p) && t > (planerat[p] || 0)).map(([p, t]) => [p, t - (planerat[p] || 0)]));
+    const krMertid = Object.entries(mertid).reduce((s, [p, m]) => s + m / 60 * (tkp[p] || tk) * ((grad[p] ?? 1) >= 0.999 ? inst.overtidsfaktor : inst.mertidsfaktor), 0);
+    const vikMin = period.filter(s => vik.has(e[s])).reduce((s, x) => s + meta[x].netto, 0);
+    const krVik = period.filter(s => vik.has(e[s])).reduce((s, x) => s + meta[x].netto / 60 * (tkp[e[x]] || tk) * inst.vikariefaktor, 0);
+    const krOb = andrade.filter(s => e[s] && e[s] !== meta[s].grund).reduce((t, s) => t + (meta[s].ob_kr || 0), 0);
+    const helgExtra = andrade.filter(s => meta[s].helg && e[s] && e[s] !== meta[s].grund).length;
+    const S = U._los.S;
+    let kortast = null;
+    for (const pid of berorda) { const t = Object.entries(e).filter(([, p]) => p === pid).map(([s]) => [S[s].a, S[s].b]).sort((x, y) => x[0] - y[0]);
+      for (let i = 1; i < t.length; i++) kortast = kortast == null ? t[i][0] - t[i - 1][1] : Math.min(kortast, t[i][0] - t[i - 1][1]); }
+    let refKvar = null;
+    for (const [pid, l] of Object.entries(U.referens || {})) for (const x of l) {
+      const arb = Object.entries(e).filter(([s, q]) => q === pid && meta[s].datum >= x.fran && meta[s].datum <= x.till).reduce((t, [s]) => t + meta[s].netto, 0);
+      const kvar = x.typ === "ar" ? x.kvar_minuter - Math.max(0, arb - x.planerat_i_horisont) : x.kvar_minuter - arb;
+      if (!refKvar || kvar < refKvar[0]) refKvar = [kvar, pid, x.typ];
+    }
+    const bemannade = period.filter(s => e[s] && !meta[s].valfri), ordinarie = bemannade.filter(s => e[s] === meta[s].grund);
+    const nyaDel = andrade.filter(s => e[s] && !vik.has(e[s]) && !Object.values(meta).some(m => m.grund === e[s] && m.dygnsdel === meta[s].dygnsdel)).length;
+    const behovPass = period.filter(s => !meta[s].valfri).length;
+    return {
+      behov: { vakanser_fore: vak(f).length, vakanser: vak(e).length, tackta: vak(f).length - vak(e).length,
+        tackningsgrad: Math.round(1000 * (1 - vak(e).length / Math.max(1, behovPass))) / 10,
+        kompetensbrist: (r?.kompetensbrist || []).reduce((s, k) => s + k.saknas, 0), kapacitet: sammanfattaKap(kapacitet(U, e)) },
+      arbetsmiljo: { andrade_pass: andrade.length, berorda_personer: berorda.length, mertid_personer: Object.keys(mertid).length,
+        max_mertid_h: Math.round(Math.max(0, ...Object.values(mertid)) / 6) / 10, kortaste_vila_h: kortast == null ? null : Math.round(kortast / 6) / 10,
+        extra_helgpass: helgExtra, pass_pa_ovan_dygnsdel: nyaDel,
+        referens_minsta_kvar_h: refKvar ? Math.round(refKvar[0] / 6) / 10 : null, referens_typ: refKvar ? refKvar[2] : null },
+      ekonomi: { mertid_h: Math.round(Object.values(mertid).reduce((s, x) => s + x, 0) / 6) / 10, vikarie_h: Math.round(vikMin / 6) / 10,
+        ob_kr: Math.round(krOb), ob_prognos: !!U.ob?.prognos, merkostnad_kr: Math.round(krMertid + krVik + krOb), timkostnad_kr: tk,
+        individuell_timkostnad: Object.values(tkp).some(v => v !== tk), schablon: !U._los.indata.timkostnad_kr },
+      kvalitet: { ordinarie_andel: Math.round(1000 * ordinarie.length / Math.max(1, bemannade.length)) / 10,
+        vikariepass: period.filter(s => vik.has(e[s])).length, kontinuitetspoang: r?.kontinuitetspoang ?? null },
+    };
+  }
+
+  // ---------------------------------------------------------------- optimera alla profiler
+  function optimera(U, profiler = ["stabilitet", "ekonomi", "kontinuitet", "balanserad"], sekunder = 2, vikter = null) {
+    const f = fore(U), brottFore = granskaPlan(U, f).concat(granskaRaster(U, f, placeraRaster(U, f)));
+    const foreText = new Set(brottFore.map(b => b.person + "|" + b.text));
+    const ut = { fore: { plan: f, kapacitet: kapacitet(U, f), raster: placeraRaster(U, f), konsekvenser: konsekvenser(U, f, f), kontroll: kontrollera(U, f) }, alternativ: {}, avvagning: null };
+    const S = U._los.S;
+    for (const profil of profiler) {
+      const { plan, sekunder: sek } = los(U, profil, sekunder, profil === "balanserad" ? vikter : null);
+      const fel = kontrollera(U, plan);
+      const r = { profil, profiltext: PROFILTEXT[profil], steg: [{ mal: "heuristik", status: "FEASIBLE" }], forslag: plan, sekunder: sek, kraver_godkannande: true };
+      if (fel.length) Object.assign(r, { status: "VALIDERINGSFEL", fel });
+      else {
+        const vakanser = Object.keys(plan).filter(s => plan[s] == null && !S[s].valfri);
+        Object.assign(r, { status: "FEASIBLE", optimalitet: "genomforbar", heuristik: true,
+          andringar: Object.keys(plan).filter(s => plan[s] !== S[s].grund).map(s => ({ pass: s, fore: S[s].grund, efter: plan[s], fore_plan: f[s] })),
+          vakanser, overtaliga_vakanta: Object.keys(plan).filter(s => plan[s] == null && S[s].valfri),
+          kostnad_ore: kostnad(U, plan), kontinuitetspoang: Object.entries(plan).reduce((t, [s, p]) => t + (p ? S[s].kand.get(p)?.[1] || 0 : 0), 0),
+          kompetensbrist: kompetensbrist(U, plan), blockerande: forklara(U, plan) });
+        r.raster = placeraRaster(U, plan);
+        r.regelkontroll = granskaPlan(U, plan).concat(granskaRaster(U, plan, r.raster)).filter(b => !foreText.has(b.person + "|" + b.text));
+        r.konsekvenser = konsekvenser(U, f, plan, r);
+        r.kapacitet = kapacitet(U, plan);
+        r.andrade_mot_fore = Object.keys(plan).filter(s => plan[s] !== f[s] && U.meta[s].i_period);
+        if (r.regelkontroll.length) r.status = "VALIDERINGSFEL";
+      }
+      ut.alternativ[profil] = r;
+    }
+    return ut;
+  }
+  function vy(U) { const { _los, ...rest } = U; return rest; }
+  function valdPlan(utfall, vald) {
+    if (vald?.punkt != null) return utfall.avvagning?.punkter?.[vald.punkt]?.forslag || null;
+    return utfall.alternativ?.[vald?.profil || "stabilitet"]?.forslag || null;
+  }
+
+  return { bygg, optimera, fore, kapacitet, konsekvenser, placeraRaster, granskaRaster, granskaPlan, kontrollera, vy, valdPlan, faktiskExtra,
+    daterade, Fel, STANDARD, MAX_DAGAR, verklig, naiv, sommartid };
+})();
+if (typeof module !== "undefined") module.exports = OMPL;
+</script>
+<script>"use strict";
+// Smart Repair i lättversionen: kopplar det delade gränssnittet schemawebb/statisk/smartrepair.js till
+// light/omplanering.js (OMPL), som räknar i webbläsaren. Ger de anrop gränssnittet använder (api, vy, IKON,
+// laddaEnhet, startaPollning m.fl.) och sparar omplaneringarna i samma lager som enheterna. Grundschemat
+// ändras aldrig: ett godkänt förslag sparas som faktisk planering bredvid det. Bara id-koder, aldrig namn.
+
+const SR_LATT = {
+  excel: (o, vald) => srLattExcel(o, vald), holly: false, logg: false, server: false,
+  tillbaka: () => `<p style="margin:0 0 8px"><button class="lank" data-g="sr-tillbaka">‹ Enheten</button></p>`,
+  not: "Lättversionen räknar i webbläsaren med en heuristisk sökning. Förslagen håller samma hårda regler och granskas fristående, men märks alltid som genomförbara: bara webbtjänstens lösare kan bevisa att ett alternativ är bäst.",
+};
+
+const IKON = {
+  kalender: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>',
+  schema: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  graf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 16v-5M11 16V6M16 16v-8M20 16v-3"/></svg>',
+  las: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  olast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
+  penna: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  varning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h0"/></svg>',
+  stopp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h0"/></svg>',
+  ladda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  spela: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+};
+
+const vy = () => $("#sida");
+const sokvag = () => {};
+const ritaMeny = () => { const f = $("#fot"); if (f) f.hidden = true; };
+async function laddaEnhet(id) {
+  let e = (st.enheter || []).find(x => x.id === id);
+  if (!e) { st.enheter = await lager.enheter(); e = st.enheter.find(x => x.id === id); }
+  if (!e) throw new Error("Enheten finns inte.");
+  st.enhet = e; st.indata = e.indata;
+  st.session = { far_godkanna: true };  // i lättversionen är du ensam användare och godkänner själv
+}
+function startaPollning(fn) {
+  const steg = async () => { let igen = false; try { igen = await fn(); } catch { igen = false; } if (igen) setTimeout(steg, 250); };
+  setTimeout(steg, 150);
+}
+
+// ---------------------------------------------------------------- lagring av omplaneringar
+const SRL = { minne: {} };
+async function srlLista(eid) {
+  if (lager.db) {
+    const s = await medTidsgrans(lager.db.collection(`${lager.bas}/e_${eid}/omplaneringar`).get());
+    return s.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  return Object.values(lager.lokal().omplaneringar || {}).filter(o => o.enhet === eid);
+}
+async function srlSpara(o) {
+  SRL.minne[o.id] = o;
+  if (lager.db) return lager.db.doc(`${lager.bas}/e_${o.enhet}/omplaneringar/${o.id}`).set(JSON.parse(JSON.stringify(o)));
+  const d = lager.lokal(); (d.omplaneringar ||= {})[o.id] = o; lager.lokalSpara(d);
+}
+async function srlHamta(oid) {
+  if (SRL.minne[oid]) return SRL.minne[oid];
+  const o = (await srlLista(SR?.eid || st.enhet?.id)).find(x => x.id === oid);
+  if (!o) throw new Error("Omplaneringen finns inte.");
+  return (SRL.minne[oid] = o);
+}
+
+// ---------------------------------------------------------------- underlag
+async function srlGrund(eid) {
+  const kor = await lager.korningar(eid);
+  const akt = kor.filter(k => k.godkand).map(k => ({ id: k.id, korning_id: k.id, fran_datum: k.godkand.fran_datum, korning_namn: k.namn }));
+  const korningar = Object.fromEntries(kor.filter(k => k.godkand).map(k => [k.id, { resultat: JSON.parse(k.data).resultat }]));
+  return { akt, korningar };
+}
+const srlPlus = (ds, n) => { const d = new Date(ds + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+async function srlGodkanda(eid, utom = null) {
+  return (await srlLista(eid)).filter(o => o.beslut === "godkand" && o.id !== utom && o.utfall).map(o => ({
+    id: o.id, handelser: o.handelser, plan: OMPL.valdPlan(o.utfall, o.vald), meta: o.utfall.underlag.meta, vikarier: o.installningar?.vikarier || [],
+    horisont: o.utfall.underlag.horisont })).filter(g => g.plan);
+}
+async function srlUnderlag(eid, kropp, utom = null) {
+  const e = st.enheter.find(x => x.id === eid) || st.enhet, { akt, korningar } = await srlGrund(eid);
+  const alla = await srlGodkanda(eid, utom), k0 = srlPlus(kropp.fran, -21), k1 = srlPlus(kropp.till, 21);
+  const godkanda = alla.filter(g => g.horisont[1] > k0 && g.horisont[0] <= k1);
+  const U = OMPL.bygg(e.indata, akt, korningar, kropp.fran, kropp.till, kropp.handelser, kropp.installningar, godkanda, alla);
+  return { U, bas: godkanda.map(g => g.id) };
+}
+
+// ---------------------------------------------------------------- anropen som smartrepair.js gör mot webbtjänsten
+async function api(metod, vag, kropp) {
+  let m;
+  try {
+    if ((m = vag.match(/^enheter\/([^/]+)\/aktiveringar$/))) return (await srlGrund(m[1])).akt;
+    if ((m = vag.match(/^enheter\/([^/]+)\/smart-repair\/forhandsvisa$/))) {
+      const { U, bas } = await srlUnderlag(m[1], kropp), f = OMPL.fore(U);
+      return { underlag: OMPL.vy(U), fore: { plan: f, kapacitet: OMPL.kapacitet(U, f), konsekvenser: OMPL.konsekvenser(U, f, f) }, bas_godkanda: bas };
+    }
+    if ((m = vag.match(/^enheter\/([^/]+)\/smart-repair$/))) {
+      if (metod === "GET") return (await srlLista(m[1])).map(({ utfall, ...o }) => o).sort((a, b) => b.skapad - a.skapad);
+      await srlUnderlag(m[1], kropp);  // fel i underlaget visas direkt
+      const o = { id: nyttId(), enhet: m[1], namn: `Omplanering ${kropp.fran}–${kropp.till}`, fran: kropp.fran, till: kropp.till,
+        handelser: JSON.parse(JSON.stringify(kropp.handelser)), installningar: JSON.parse(JSON.stringify(kropp.installningar)),
+        status: "kör", steg: "Bygger underlag", skapad: Date.now(), beslut: null, utfall: null };
+      await srlSpara(o);
+      setTimeout(() => srlKor(o, kropp), 60);
+      return { id: o.id };
+    }
+    if ((m = vag.match(/^smart-repair\/([^/]+)$/))) return await srlHamta(m[1]);
+    if ((m = vag.match(/^smart-repair\/([^/]+)\/beslut$/))) return await srlBeslut(await srlHamta(m[1]), kropp);
+  } catch (e) { throw new Error(e.message || String(e)); }
+  throw new Error("Finns inte i lättversionen.");
+}
+
+async function srlKor(o, kropp) {
+  try {
+    const { U, bas } = await srlUnderlag(o.enhet, kropp);
+    const tid = Math.min(5, Math.max(0.5, Number(kropp.tid_per_steg_s) || 2));
+    const utfall = OMPL.optimera(U, [], tid);
+    for (const p of ["stabilitet", "ekonomi", "kontinuitet", "balanserad"]) {
+      o.steg = `Söker: ${SR_PROFIL[p][0].toLowerCase()}`;
+      await new Promise(r => setTimeout(r, 30));
+      utfall.alternativ[p] = OMPL.optimera(U, [p], tid, kropp.vikter).alternativ[p];
+    }
+    utfall.underlag = OMPL.vy(U); utfall.bas_godkanda = bas; utfall.heuristik = true;
+    Object.assign(o, { status: "klar", steg: null, utfall });
+  } catch (e) { Object.assign(o, { status: "fel", steg: null, fel: e.message || String(e) }); }
+  try { await srlSpara(o); } catch (e) { meddela("Kunde inte spara omplaneringen: " + e.message); }
+}
+
+async function srlBeslut(o, b) {
+  if (o.status !== "klar") throw new Error("Omplaneringen är inte färdigberäknad.");
+  if (o.beslut) throw new Error("Det finns redan ett beslut för omplaneringen.");
+  let vald = null;
+  if (b.beslut === "godkand") {
+    vald = { profil: b.profil ?? null, punkt: b.punkt ?? null };
+    const r = vald.punkt != null ? o.utfall.avvagning?.punkter?.[vald.punkt] : o.utfall.alternativ?.[vald.profil];
+    if (!r) throw new Error("Alternativet finns inte.");
+    if (!["OPTIMAL", "FEASIBLE"].includes(r.status) || r.fel?.length || r.regelkontroll?.length) throw new Error("Alternativet bryter mot en hård regel och kan inte godkännas.");
+    const h = o.utfall.underlag.horisont, nu = (await srlGodkanda(o.enhet, o.id)).filter(g => g.horisont[1] > srlPlus(o.fran, -21) && g.horisont[0] <= srlPlus(o.till, 21)).map(g => g.id).sort();
+    if (h && nu.join() !== [...(o.utfall.bas_godkanda || [])].sort().join()) throw new Error("En annan omplanering har godkänts sedan beräkningen. Gör en ny beräkning.");
+  }
+  Object.assign(o, { beslut: b.beslut, vald, beslutad_av: "du", beslutad_tid: Date.now(), kommentar: (b.kommentar || "").trim() || null });
+  await srlSpara(o);
+  return o;
+}
+
+// ---------------------------------------------------------------- Excel
+async function srLattExcel(o, vald) {
+  let dl = null;
+  try { dl = window.claude && await window.claude.use("downloads"); } catch { dl = null; }
+  if (!dl) { meddela("Nedladdning går inte här."); return; }
+  try {
+    await laddaXlsx();
+    const u = o.utfall, U = u.underlag, r = vald?.punkt != null ? u.avvagning?.punkter?.[vald.punkt] : u.alternativ?.[vald?.profil || "stabilitet"];
+    if (!r?.forslag) return meddela("Alternativet finns inte.");
+    const k = r.konsekvenser, fore = u.fore.plan, rast = r.raster || {}, wb = XLSX.utils.book_new();
+    const tid = m => `${m.start.slice(11, 16)}–${m.slut.slice(11, 16)}`, rt = s => rast[s] ? ` (rast ${rast[s].start.slice(11, 16)}–${rast[s].slut.slice(11, 16)})` : "";
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ["Omplanering", o.namn], ["Period", `${o.fran} – ${o.till}`], ["Alternativ", vald?.punkt != null ? `Punkt ${vald.punkt + 1}` : SR_PROFIL[vald?.profil || "stabilitet"][0]],
+      ["Status", "Genomförbar (heuristik i lättversionen, inte bevisat optimal)"], ["Beslut", o.beslut === "godkand" ? "Godkänd som faktisk planering" : o.beslut === "forkastad" ? "Förkastad" : "Inget beslut"],
+      [], ["Vakanser före", k.behov.vakanser_fore], ["Vakanser efter", k.behov.vakanser], ["Ändrade pass", k.arbetsmiljo.andrade_pass], ["Berörda personer", k.arbetsmiljo.berorda_personer],
+      ["Mertid/övertid (h)", k.ekonomi.mertid_h], ["Vikarietimmar", k.ekonomi.vikarie_h], ["OB (kr)", k.ekonomi.ob_kr], ["Merkostnad (kr, uppskattning)", k.ekonomi.merkostnad_kr],
+      [], ["OB enligt AB 25 § 21" + (k.ekonomi.ob_prognos ? "; delar räknas med prognos (inte avtal)" : "")],
+      ["Lokala regler som följts: varannan helg, ingen fredagskväll före ledig helg, dagar i följd, nätter i rad, inga nya enstaka dagar. De är lokala regler, inte avtal."],
+      ...(U.avvikelser || []).map(t => ["Avvikelse", t])]), "Sammanfattning");
+    const rader = Object.entries(r.forslag).filter(([s]) => U.meta[s].i_period).sort(([a], [b]) => (U.meta[a].datum + U.meta[a].start).localeCompare(U.meta[b].datum + U.meta[b].start))
+      .map(([s, p]) => { const m = U.meta[s]; return [m.datum, DELAR[m.dygnsdel] || m.dygnsdel, tid(m), fore[s] || (m.franvaro ? "frånvaro" : "vakant"), (p || "VAKANT") + (p ? rt(s) : ""), p !== fore[s] ? "ändrad" : ""]; });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Datum", "Dygnsdel", "Tid", "Före", "Efter", ""], ...rader]), "Pass");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Regel", "Person", "Beskrivning"], ...(r.regelkontroll || []).map(b => [b.regel, b.person || "", b.text])]), "Regelkontroll");
+    const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    await dl.save({ filename: `${(st.enhet?.namn || "enhet").replace(/[^\wåäöÅÄÖ -]/g, "").trim() || "enhet"} – ${o.namn}.xlsx`, data: new Uint8Array(data) });
+  } catch (e) { if (e && e.code === "declined") return; meddela(e?.message || "Nedladdningen misslyckades."); }
+}
+
+// ---------------------------------------------------------------- vägval
+async function srlVag() {
+  const m = location.hash.match(/^#\/e\/([^/]+)\/smart-repair(?:\/([^/]+))?$/);
+  if (m) { try { await visaSmartRepair(decodeURIComponent(m[1]), m[2] ? decodeURIComponent(m[2]) : undefined); } catch (e) { meddela(e.message); } return; }
+  const e = location.hash.match(/^#\/e\/([^/]+)\//);
+  if (e && st.vy === "smartrepair") { const en = (st.enheter || []).find(x => x.id === decodeURIComponent(e[1])); srlRensa(); if (en) oppna(en); else visaLista(); }
+}
+function srlRensa() { history.replaceState(null, "", location.pathname + location.search); }
+window.addEventListener("hashchange", srlVag);
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-g]"); if (!el) return;
+  if (el.dataset.g === "smart-repair") {
+    const mal = `#/e/${encodeURIComponent(st.enhet.id)}/smart-repair`;
+    if (location.hash === mal) srlVag(); else location.hash = mal;
+  } else if (el.dataset.g === "sr-tillbaka") { const e = st.enhet; srlRensa(); st.vy = "enhet"; oppna(e, { installningar: true }); }
+  else if (st.vy === "smartrepair" && el.dataset.g === "tillbaka") srlRensa();
+});
+</script>
+<script>"use strict";
+// Smart Repair: matematisk omplanering av ett aktiverat grundschema på riktiga datum (docs/smart-repair.md).
+// Gränssnittet registrerar störningar och låsningar och visar motorns förslag. Ingen beräkning sker här:
+// förhandsvisningen och alla alternativ kommer från servern (schemamotor/omplanering.py och smart_repair.py).
+// Laddas efter sidor.js och före app.js. Använder api, esc, IKON, meddela, st, vy, sokvag, ritaMeny från app.js.
+// Delas med lättversionen (light/sida.html), som ger egna api, vy, sokvag och ritaMeny och räknar i webbläsaren
+// (light/omplanering.js). SR_MILJO säger vad miljön kan: export till Excel, Holly, revisionslogg, polling.
+
+const SR_DELAR = { morgon: "Dag", kvall: "Kväll", natt: "Natt" };
+const SR_ORSAK = { sjuk: "Sjuk", vab: "Vård av barn", semester: "Semester", utbildning: "Utbildning", tjanstledig: "Tjänstledig", annan: "Annan frånvaro" };
+const SR_PROFIL = {
+  stabilitet: ["Stabilitet", "Så få ändrade pass som möjligt"],
+  ekonomi: ["Ekonomi", "Lägsta merkostnad för mertid, övertid och vikarier"],
+  kontinuitet: ["Kontinuitet", "Ordinarie personal och kända ansikten"],
+  balanserad: ["Balanserad", "Viktad avvägning mellan de tre"],
+};
+const SR_REGEL = { DYGNSVILA: "Dygnsvila", VECKOVILA: "Veckovila", ARBETSTID: "Arbetstid", OVERLAPP: "Överlapp", FRANVARO: "Frånvaro", BEHORIGHET: "Behörighet", BYTE: "Byte",
+  HELG: "Ledig helg (lokal regel)", BLOCK_MAX: "Dagar i följd (lokal regel)", NATT_I_RAD: "Nätter i rad (lokal regel)", KVALL_I_RAD: "Kvällar i rad (lokal regel)", BLOCK_MIN: "Enstaka dag (lokal regel)" };
+// webben: servern räknar; lättversionen sätter egna värden innan filen laddas
+const SR_MILJO = typeof SR_LATT !== "undefined" ? SR_LATT : { excel: true, holly: true, logg: true, server: true };
+const SR_DAG = ["sön", "mån", "tis", "ons", "tor", "fre", "lör"];
+
+let SR = null;
+
+function srNyttLage(eid) {
+  const idag = new Date();
+  const mandag = new Date(idag.getFullYear(), idag.getMonth(), idag.getDate() + ((8 - idag.getDay()) % 7 || 7));
+  const sondag = new Date(mandag.getFullYear(), mandag.getMonth(), mandag.getDate() + 6);
+  return {
+    eid, fran: srIso(mandag), till: srIso(sondag),
+    handelser: { franvaro: [], vakanser: [], behov: [], las: { pass: [], dagar: [], personer: [] } },
+    inst: { vikarier: [], max_extra_minuter_vecka: 540, timkostnad_kr: null, max_extra_minuter_ar: 12000, berakningsperiod_manader: 4,
+      max_snitt_minuter_vecka: 2880, tillat_enstaka_pass: false, ob: true }, tid: 2, vikter: { andringar: 2, kostnad: 1, kontinuitet: 1 },
+    forhand: null, fel: null, omp: null, vald: { profil: "stabilitet" }, visa: "efter", panel: null, historik: [],
+  };
+}
+const srIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const srDagar = (a, b) => { const ut = []; const d = new Date(a + "T12:00"); const s = new Date(b + "T12:00"); while (d <= s) { ut.push(srIso(d)); d.setDate(d.getDate() + 1); } return ut; };
+const srKl = iso => iso.slice(11, 16);
+const srKr = n => `${Math.round(n).toLocaleString("sv-SE")} kr`;
+const srTim = n => `${String(n ?? 0).replace(".", ",")} h`;
+const srHelg = ds => { const w = new Date(ds + "T12:00").getDay(); return w === 0 || w === 6; };
+
+// ---------------------------------------------------------------- data
+function srUnderlag() { return SR.omp?.utfall?.underlag || SR.forhand?.underlag || null; }
+function srForePlan() { return SR.omp?.utfall?.fore?.plan || SR.forhand?.fore?.plan || {}; }
+function srAlternativ() {
+  const u = SR.omp?.utfall; if (!u) return null;
+  if (SR.vald.punkt != null) return u.avvagning?.punkter?.[SR.vald.punkt] || null;
+  return u.alternativ?.[SR.vald.profil] || null;
+}
+function srPlan() { const a = srAlternativ(); return SR.visa === "efter" && a?.forslag ? a.forslag : srForePlan(); }
+function srKropp() {
+  return { fran: SR.fran, till: SR.till, handelser: SR.handelser, tid_per_steg_s: SR.tid,
+    installningar: { ...SR.inst, timkostnad_kr: SR.inst.timkostnad_kr || null }, vikter: SR.vikter };
+}
+const srAntalHandelser = () => { const h = SR.handelser; return h.franvaro.length + h.vakanser.length + h.behov.length + h.las.pass.length + h.las.dagar.length + h.las.personer.length; };
+
+async function srForhandsvisa() {
+  try { SR.forhand = await api("POST", `enheter/${SR.eid}/smart-repair/forhandsvisa`, srKropp()); SR.fel = null; }
+  catch (e) { SR.forhand = null; SR.fel = e.message; }
+}
+
+// ---------------------------------------------------------------- sidan
+async function visaSmartRepair(id, oid) {
+  st.vy = "smartrepair";
+  await laddaEnhet(id);
+  ritaMeny();
+  sokvag([["Enheter", "#/"], [st.enhet.namn, `#/e/${id}/oversikt`], ["Smart Repair"]]);
+  if (!SR || SR.eid !== id) SR = srNyttLage(id);
+  if (st.indata?.timkostnad_kr && !SR.inst.timkostnad_kr) SR.inst.timkostnad_kr = st.indata.timkostnad_kr;
+  const akt = await api("GET", `enheter/${id}/aktiveringar`);
+  SR.aktiveringar = akt;
+  if (akt.length) {
+    const forsta = akt.map(a => a.fran_datum).sort()[0];
+    if (SR.fran < forsta && !oid) { SR.fran = forsta; const s = new Date(forsta + "T12:00"); s.setDate(s.getDate() + 6); SR.till = srIso(s); }
+  }
+  SR.historik = await api("GET", `enheter/${id}/smart-repair`).catch(() => []);
+  if (oid) {
+    SR.omp = await api("GET", `smart-repair/${oid}`);
+    SR.fran = SR.omp.fran; SR.till = SR.omp.till;
+    SR.handelser = JSON.parse(JSON.stringify(SR.omp.handelser));
+    SR.inst = { ...SR.inst, ...SR.omp.installningar };
+    if (SR.omp.vald) SR.vald = SR.omp.vald.punkt != null ? { punkt: SR.omp.vald.punkt } : { profil: SR.omp.vald.profil };
+    if (SR.omp.status === "i kö" || SR.omp.status === "kör") srPolla(oid);
+  } else if (akt.length) {
+    SR.omp = null;
+    await srForhandsvisa();
+  }
+  srRita();
+}
+
+function srPolla(oid) {
+  startaPollning(async () => {
+    const o = await api("GET", `smart-repair/${oid}`);
+    if (st.vy !== "smartrepair" || !SR || SR.omp?.id !== oid) return false;
+    SR.omp = o;
+    if (o.status === "klar" || o.status === "fel") {
+      SR.historik = await api("GET", `enheter/${SR.eid}/smart-repair`).catch(() => SR.historik);
+      if (o.status === "klar") { SR.visa = "efter"; srValjBasta(); }
+      srRita(); return false;
+    }
+    const s = $("#sr-steg"); if (s) s.textContent = o.steg || "Optimerar …";
+    return true;
+  });
+}
+
+function srValjBasta() {
+  const alt = SR.omp?.utfall?.alternativ || {};
+  if (!alt[SR.vald.profil] && SR.vald.punkt == null) SR.vald = { profil: Object.keys(alt)[0] || "stabilitet" };
+}
+
+function srRita() {
+  const id = SR.eid;
+  if (!SR.aktiveringar?.length) {
+    vy().innerHTML = `${srRubrik()}<section class="kort"><div class="banner info">${IKON.kalender}<div><strong>Inget aktiverat grundschema</strong>
+      Smart Repair planerar om ett godkänt och aktiverat grundschema på riktiga datum. Öppna ett schema och tryck ✓ Godkänn och aktivera.</div></div>
+      <p style="margin-top:12px"><a class="knapp" href="#/e/${id}/schema">${IKON.schema} Till schemat</a></p></section>`;
+    return;
+  }
+  const o = SR.omp, rakna = o && (o.status === "i kö" || o.status === "kör");
+  let h = srRubrik();
+  h += `<section class="kort sr-period"><div class="sr-periodrad">
+      <div><label for="sr-fran">Från</label><input type="date" id="sr-fran" value="${SR.fran}" ${o ? "disabled" : ""}></div>
+      <div><label for="sr-till">Till</label><input type="date" id="sr-till" value="${SR.till}" ${o ? "disabled" : ""}></div>
+      <div class="sr-grund"><span class="dampad liten">Grundschema</span><b>${esc(srGrundText())}</b></div>
+      <div class="sr-knappar">${o ? `<button data-sr="ny">${IKON.penna} Ny omplanering</button>` : ""}
+        ${!o ? `<button class="guld" data-sr="optimera" ${SR.fel ? "disabled" : ""}>${IKON.spela} Optimera</button>` : ""}</div></div>
+      ${SR.fel ? `<div class="banner dalig" style="margin-top:12px">${IKON.stopp}<div><strong>Kan inte planera om</strong>${esc(SR.fel)}</div></div>` : ""}
+      ${o?.status === "fel" ? `<div class="banner dalig" style="margin-top:12px">${IKON.stopp}<div><strong>Beräkningen misslyckades</strong>${esc(o.fel || "")}</div></div>` : ""}
+      ${rakna ? `<div class="banner info" style="margin-top:12px"><span class="spinner"></span><div><strong id="sr-steg">${esc(o.steg || "Optimerar …")}</strong>Lösaren prövar alla alternativ med samma hårda regler. Det tar oftast några sekunder.</div></div>` : ""}
+    </section>`;
+  if (!srUnderlag()) { vy().innerHTML = h + srHistorik(); srBind(); return; }
+  if (o?.status === "klar") h += srAlternativkort();
+  h += `<div class="sr-layout"><div class="sr-huvud">${srSchemakort()}${srKapacitetskort()}</div>
+    <aside class="sr-sida">${o ? srBeslutskort() : srStorningskort()}${o?.status === "klar" ? srKonsekvenskort() : srForeKort()}</aside></div>`;
+  if (o?.status === "klar") h += srVakanskort() + srAvvagningskort();
+  h += srHistorik();
+  vy().innerHTML = h;
+  srBind();
+}
+
+function srRubrik() {
+  return `<section class="kort">${SR_MILJO.tillbaka ? SR_MILJO.tillbaka(SR.eid) : ""}<div class="rubrikrad"><div style="display:block"><h1>Smart Repair</h1>
+    <p class="dampad" style="margin:6px 0 0">Planera om ett godkänt schema när någon är frånvarande eller behovet ändras. Motorn föreslår alternativ som alltid håller dygnsvila, veckovila och arbetstidsgränser. Ingenting ändras förrän du godkänner.</p>
+    ${SR_MILJO.not ? `<p class="dampad liten" style="margin:6px 0 0">${SR_MILJO.not}</p>` : ""}</div></div></section>`;
+}
+
+function srGrundText() {
+  const a = (SR.aktiveringar || []).filter(x => x.fran_datum <= SR.fran).sort((x, y) => y.fran_datum.localeCompare(x.fran_datum))[0] || SR.aktiveringar?.[0];
+  return a ? `${a.korning_namn} (från ${a.fran_datum})` : "–";
+}
+
+// ---------------------------------------------------------------- schemat
+function srSchemakort() {
+  const u = srUnderlag(), meta = u.meta, plan = srPlan(), fore = srForePlan(), dagar = srDagar(u.fran, u.till);
+  const efter = SR.visa === "efter" && srAlternativ()?.forslag, harAlt = !!srAlternativ()?.forslag;
+  const per = {}; // person|datum -> [sid]
+  for (const [sid, pid] of Object.entries(plan)) { const m = meta[sid]; if (!pid || !m.i_period) continue; (per[pid + "|" + m.datum] ||= []).push(sid); }
+  const borta = {}; // pass som personen hade före men inte efter
+  if (efter) for (const [sid, pid] of Object.entries(fore)) { if (pid && plan[sid] !== pid && meta[sid].i_period) (borta[pid + "|" + meta[sid].datum] ||= []).push(sid); }
+  const franv = {};
+  for (const [sid, m] of Object.entries(meta)) if (m.franvaro && m.grund && m.i_period) (franv[m.grund + "|" + m.datum] ||= []).push(sid);
+  const las = SR.handelser.las, lastaPers = new Set(las.personer), lastaDagar = new Set(las.dagar);
+  const personer = [...u.personal.map(p => ({ ...p, vik: false })), ...(u.vikarier || []).map(v => ({ id: v.id, grad: null, dygnsdelar: v.dygnsdelar, vik: true }))];
+  const kan = !SR.omp;
+  const raster = (SR.visa === "efter" && srAlternativ()?.raster) || SR.omp?.utfall?.fore?.raster || SR.forhand?.fore?.raster || {};
+  const ext = {};
+  for (const [pid, l] of Object.entries(u.externa || {})) for (const x of l) (ext[pid + "|" + x.datum] ||= []).push(x);
+  const chip = (sid, extra = "") => {
+    const m = meta[sid], andrad = efter && plan[sid] !== fore[sid], r = raster[sid];
+    const tips = `${SR_DELAR[m.dygnsdel] || m.dygnsdel} ${srKl(m.start)}–${srKl(m.slut)}${r ? ` · rast ${srKl(r.start)}–${srKl(r.slut)}` : m.rast ? ` · rast ${m.rast} min` : ""}${m.sommartid ? ` · ${m.sommartid > 0 ? "en timme längre" : "en timme kortare"} (sommartid)` : ""}${m.ob_kr ? ` · OB ${srKr(m.ob_kr)}` : ""}${andrad ? ` · före: ${fore[sid] || "vakant"}` : ""}${m.last ? " · låst" : ""}${m.ursprung === "faktisk" ? " · faktisk planering" : ""}`;
+    return `<button class="sr-pass ${m.dygnsdel || ""}${andrad ? " andrad" : ""}${m.last ? " last" : ""} ${extra}" data-sr="pass" data-sid="${esc(sid)}" data-tips="${esc(tips)}" ${kan ? "" : "tabindex=\"-1\""}>
+      ${m.last ? `<i class="sr-las">${IKON.las}</i>` : ""}<span>${srKl(m.start)}–${srKl(m.slut)}</span>${andrad ? `<em>${fore[sid] ? "från " + esc(fore[sid]) : m.franvaro && m.grund ? "ersätter " + esc(m.grund) : "täcker vakans"}</em>` : ""}</button>`;
+  };
+  let rader = "";
+  for (const p of personer) {
+    rader += `<tr${p.vik ? ' class="vik"' : ""}><th scope="row"><button class="sr-person" data-sr="person" data-pid="${esc(p.id)}" ${kan && !p.vik ? "" : "disabled"}>
+      <b>${esc(p.id)}</b>${lastaPers.has(p.id) ? `<i class="sr-las">${IKON.las}</i>` : ""}<small>${p.vik ? "vikarie" : `${Math.round((p.grad ?? 1) * 100)} % · ${(p.dygnsdelar || ["morgon", "kvall"]).map(d => SR_DELAR[d]?.[0] || d).join("")}`}</small></button></th>`;
+    for (const ds of dagar) {
+      const k = p.id + "|" + ds;
+      let c = (per[k] || []).sort().map(s => chip(s)).join("");
+      for (const x of ext[k] || []) c += `<span class="sr-pass extern" data-tips="${esc(`Pass i annan enhet ${srKl(x.start)}–${srKl(x.slut)}. Räknas i vila och arbetstid, flyttas inte.`)}"><span>${srKl(x.start)}–${srKl(x.slut)}</span><em>annan enhet</em></span>`;
+      for (const s of franv[k] || []) if (!(per[k] || []).includes(s)) c += `<button class="sr-pass franvaro" data-sr="pass" data-sid="${esc(s)}" data-tips="${esc(`${SR_ORSAK[meta[s].franvaro] || (meta[s].franvaro === "vakans" ? "Vakant" : "Vakant tjänst")} · ${srKl(meta[s].start)}–${srKl(meta[s].slut)}`)}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>${esc(SR_ORSAK[meta[s].franvaro] || "Vakant")}</em></button>`;
+      if (efter) for (const s of borta[k] || []) if (!meta[s].franvaro) c += `<span class="sr-pass bort" data-tips="Passet gick till ${esc(plan[s] || "ingen (vakant)")}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>→ ${esc(plan[s] || "vakant")}</em></span>`;
+      rader += `<td class="${srHelg(ds) ? "helg" : ""}${lastaDagar.has(ds) ? " lastdag" : ""}">${c}</td>`;
+    }
+    rader += "</tr>";
+  }
+  // vakanta platser
+  rader += `<tr class="vakrad"><th scope="row"><span class="sr-person"><b>Vakant</b><small>obemannat behov</small></span></th>`;
+  for (const ds of dagar) {
+    const v = Object.keys(meta).filter(s => meta[s].datum === ds && meta[s].i_period && !plan[s] && !meta[s].valfri).sort();
+    rader += `<td class="${srHelg(ds) ? "helg" : ""}">${v.map(s => `<button class="sr-pass vakant ${meta[s].dygnsdel}" data-sr="vakant" data-sid="${esc(s)}" data-tips="${esc(`${SR_DELAR[meta[s].dygnsdel]} ${srKl(meta[s].start)}–${srKl(meta[s].slut)} · ${meta[s].ursprung === "behovsokning" ? "ökat behov" : "vakant"}${meta[s].kompetens ? " · kräver " + meta[s].kompetens : ""}`)}"><span>${srKl(meta[s].start)}–${srKl(meta[s].slut)}</span><em>${SR_DELAR[meta[s].dygnsdel]}</em></button>`).join("")}</td>`;
+  }
+  rader += "</tr>";
+  const huvud = dagar.map(ds => { const d = new Date(ds + "T12:00");
+    return `<th scope="col" class="${srHelg(ds) ? "helg" : ""}"><button class="sr-dag" data-sr="dag" data-ds="${ds}" ${kan ? "" : "disabled"}>${SR_DAG[d.getDay()]} <b>${d.getDate()}/${d.getMonth() + 1}</b>${lastaDagar.has(ds) ? `<i class="sr-las">${IKON.las}</i>` : ""}</button></th>`; }).join("");
+  const vaxel = harAlt ? `<div class="chips" role="group" aria-label="Visa schema"><button class="chip" data-sr="visa" data-v="fore" aria-pressed="${SR.visa === "fore"}">Före</button><button class="chip" data-sr="visa" data-v="efter" aria-pressed="${SR.visa === "efter"}">Efter</button></div>` : "";
+  const andradeAntal = efter ? Object.keys(plan).filter(s => meta[s].i_period && plan[s] !== fore[s]).length : 0;
+  return `<section class="kort sr-schemakort"><div class="rubrikrad"><div style="display:block"><h2 style="margin:0">${efter ? "Schema efter omplanering" : harAlt ? "Schema före omplanering" : "Schema med störningar"}</h2>
+      <p class="dampad liten" style="margin:2px 0 0">${efter ? `${andradeAntal} ändrade pass är markerade med guld. Struket = passet har gått till någon annan.` : kan ? "Tryck på ett pass, en medarbetare eller en dag för att registrera frånvaro, vakanser, behov och låsningar." : "Läget efter registrerade störningar, före omplaneringen."}</p></div>${vaxel}</div>
+    <div class="sr-tabell"><table class="sr-schema"><thead><tr><th scope="col" class="sr-horn">Medarbetare</th>${huvud}</tr></thead><tbody>${rader}</tbody></table></div>
+    <p class="dampad liten" style="margin:10px 0 0">Vila och arbetstid räknas också med passen veckan före och efter perioden. De passen är låsta.${Object.keys(u.externa || {}).length ? " Grå pass med texten annan enhet är pass i andra enheter (samma anställnings-id); de flyttas inte men räknas i vila och arbetstid." : ""} Rasten för varje pass visas när du håller över passet.</p></section>`;
+}
+
+function srKapacitetskort() {
+  const a = srAlternativ(), rader = (SR.visa === "efter" && a?.kapacitet) || SR.omp?.utfall?.fore?.kapacitet || SR.forhand?.fore?.kapacitet || [];
+  const u = srUnderlag(), dagar = srDagar(u.fran, u.till);
+  const per = Object.fromEntries(rader.map(r => [r.datum + "|" + r.dygnsdel, r]));
+  const cell = r => { if (!r) return `<td></td>`; const k = r.diff < 0 ? "under" : r.diff > 0 ? "over" : "ok";
+    return `<td class="${k}" data-tips="${esc(`${SR_DELAR[r.dygnsdel]} ${r.datum}: behov ${r.behov}${r.behov !== r.ordinarie_behov ? ` (ordinarie ${r.ordinarie_behov})` : ""}, i tjänst ${r.bemannade}`)}">${r.diff > 0 ? "+" + r.diff : r.diff < 0 ? "−" + (-r.diff) : "✓"}</td>`; };
+  const huvud = dagar.map(ds => { const d = new Date(ds + "T12:00"); return `<th class="${srHelg(ds) ? "helg" : ""}">${SR_DAG[d.getDay()]}<br>${d.getDate()}</th>`; }).join("");
+  const sum = (SR.visa === "efter" && a?.konsekvenser?.behov?.kapacitet) || (SR.omp?.utfall?.fore?.konsekvenser || SR.forhand?.fore?.konsekvenser)?.behov?.kapacitet || {};
+  const chips = [["dag", "Dag"], ["kvall", "Kväll"], ["natt", "Natt"], ["helg", "Helg"]].map(([k, t]) => { const x = sum[k] || {};
+    return `<span class="sr-kap ${x.under ? "under" : x.over ? "over" : "ok"}"><b>${t}</b>${x.under ? `−${x.under} under` : ""}${x.under && x.over ? " · " : ""}${x.over ? `+${x.over} över` : ""}${!x.under && !x.over ? "i balans" : ""}</span>`; }).join("");
+  return `<section class="kort"><div class="rubrikrad"><h2 style="margin:0">Kapacitet mot behov</h2><div class="sr-kaprad">${chips}</div></div>
+    <div class="sr-tabell"><table class="sr-kapacitet"><thead><tr><th></th>${huvud}</tr></thead><tbody>
+    ${["morgon", "kvall", "natt"].map(d => `<tr><th scope="row">${SR_DELAR[d]}</th>${dagar.map(ds => cell(per[ds + "|" + d])).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="dampad liten" style="margin:8px 0 0"><span class="sr-prick under"></span> underkapacitet <span class="sr-prick over"></span> överkapacitet (resurs) <span class="sr-prick ok"></span> i balans. ${SR.visa === "efter" && a ? "Efter omplanering." : "Före omplanering."}</p></section>`;
+}
+
+// ---------------------------------------------------------------- störningar
+function srStorningskort() {
+  const h = SR.handelser, u = srUnderlag(), meta = u?.meta || {};
+  const pass = sid => meta[sid] ? `${meta[sid].grund || ""} ${meta[sid].datum.slice(5)} ${srKl(meta[sid].start)}–${srKl(meta[sid].slut)}` : sid;
+  const rad = (text, typ, i, ikon = "") => `<li>${ikon}<span>${text}</span><button class="lank" data-sr="bort" data-typ="${typ}" data-i="${i}" aria-label="Ta bort">✕</button></li>`;
+  const lista = [
+    ...h.franvaro.map((f, i) => rad(f.pass_id ? `<b>${esc(SR_ORSAK[f.orsak] || f.orsak)}</b> ${esc(pass(f.pass_id))}` : `<b>${esc(SR_ORSAK[f.orsak] || f.orsak)}</b> ${esc(f.person)} ${esc(f.fran.slice(5))}${f.till && f.till !== f.fran ? "–" + esc(f.till.slice(5)) : ""}`, "franvaro", i)),
+    ...h.vakanser.map((v, i) => rad(v.pass_id ? `<b>Vakant pass</b> ${esc(pass(v.pass_id))}` : `<b>Vakant tjänst</b> ${esc(v.person)} hela perioden`, "vakanser", i)),
+    ...h.behov.map((b, i) => rad(`<b>Behov ${b.andring > 0 ? "+" : "−"}${Math.abs(b.andring)}</b> ${SR_DELAR[b.dygnsdel]} ${esc(b.datum.slice(5))}${b.kompetens ? ` · kräver ${esc(b.kompetens)}` : ""}`, "behov", i)),
+    ...h.las.pass.map((s, i) => rad(`<b>Låst pass</b> ${esc(pass(s))}`, "las-pass", i, IKON.las)),
+    ...h.las.dagar.map((d, i) => rad(`<b>Låst dag</b> ${esc(d)}`, "las-dagar", i, IKON.las)),
+    ...h.las.personer.map((p, i) => rad(`<b>Låst medarbetare</b> ${esc(p)}`, "las-personer", i, IKON.las)),
+  ];
+  const vik = SR.inst.vikarier;
+  return `<section class="kort"><h2>Störningar och låsningar</h2>
+    ${lista.length ? `<ul class="sr-lista">${lista.join("")}</ul>` : `<p class="dampad liten">Inget registrerat än. Tryck på ett pass, en medarbetare eller en dag i schemat.</p>`}
+    <h3>Vikarier att tillgå</h3>
+    ${vik.length ? `<ul class="sr-lista">${vik.map((v, i) => `<li><span><b>${esc(v.id)}</b> ${v.dygnsdelar.map(d => SR_DELAR[d]).join(", ")} · högst ${v.max_pass} pass${v.kompetenser?.length ? " · " + esc(v.kompetenser.join(", ")) : ""}</span><button class="lank" data-sr="bort-vik" data-i="${i}" aria-label="Ta bort">✕</button></li>`).join("")}</ul>` : ""}
+    <form id="sr-vikform" class="sr-mini"><input id="sr-vikid" placeholder="Id-kod, t.ex. V1" maxlength="20" aria-label="Vikariens id-kod">
+      <select id="sr-vikdel" aria-label="Dygnsdelar"><option value="morgon,kvall">Dag och kväll</option><option value="morgon">Dag</option><option value="kvall">Kväll</option><option value="natt">Natt</option><option value="morgon,kvall,natt">Alla</option></select>
+      <button type="submit" class="liten">Lägg till</button></form>
+    <details class="sr-detaljer"><summary>Gränser och beräkning</summary><div class="falt" style="margin-top:10px">
+      <div><label for="sr-mertid">Mertid/övertid per vecka, högst (h)</label><input id="sr-mertid" type="number" min="0" max="20" step="0.5" value="${(SR.inst.max_extra_minuter_vecka ?? 540) / 60}"></div>
+      <div><label for="sr-timkost">Timkostnad (kr)</label><input id="sr-timkost" type="number" min="1" step="1" value="${SR.inst.timkostnad_kr || ""}" placeholder="300 (schablon)"></div>
+      <div><label for="sr-tid">Tid per optimeringssteg (s)</label><input id="sr-tid" type="number" min="0.5" max="20" step="0.5" value="${SR.tid}"></div>
+      <div><label for="sr-ar">Mertid/övertid per kalenderår, högst (h)</label><input id="sr-ar" type="number" min="0" max="500" step="1" value="${(SR.inst.max_extra_minuter_ar ?? 12000) / 60}"></div>
+      <div><label for="sr-snitt">Genomsnitt per vecka, högst (h)</label><input id="sr-snitt" type="number" min="10" max="48" step="0.5" value="${(SR.inst.max_snitt_minuter_vecka ?? 2880) / 60}"></div>
+      <div><label for="sr-berp">Beräkningsperiod (månader)</label><input id="sr-berp" type="number" min="1" max="12" step="1" value="${SR.inst.berakningsperiod_manader ?? 4}"></div></div>
+      <p class="dampad liten">Standard enligt arbetstidslagen: högst 200 h mertid eller övertid per kalenderår och högst 48 h i genomsnitt per vecka under fyra månader. Kollektivavtal kan avvika. Mertid och övertid i tidigare godkända omplaneringar räknas in.</p>
+      <label class="sr-check"><input type="checkbox" id="sr-ob" ${SR.inst.ob !== false ? "checked" : ""}> Räkna OB (AB § 21) i kostnaden</label>
+      <label class="sr-check"><input type="checkbox" id="sr-enstaka" ${SR.inst.tillat_enstaka_pass ? "checked" : ""}> Tillåt enstaka extrapass (avvikelse från den lokala regeln om block på minst två dagar)</label>
+      <h3>Balanserad profil, vikter</h3><div class="falt">
+      ${[["andringar", "Stabilitet"], ["kostnad", "Ekonomi"], ["kontinuitet", "Kontinuitet"]].map(([k, t]) => `<div><label for="sr-v-${k}">${t}: <b id="sr-vv-${k}">${SR.vikter[k]}</b></label><input type="range" id="sr-v-${k}" data-vikt="${k}" min="0" max="5" value="${SR.vikter[k]}"></div>`).join("")}</div></details>
+    <p style="margin-top:14px"><button class="guld" data-sr="optimera" style="width:100%" ${SR.fel ? "disabled" : ""}>${IKON.spela} Optimera ${srAntalHandelser() ? `(${srAntalHandelser()} registrerade)` : ""}</button></p></section>`;
+}
+
+function srForeKort() {
+  const k = (SR.omp?.utfall?.fore || SR.forhand?.fore)?.konsekvenser; if (!k) return "";
+  return `<section class="kort"><h2>Läget nu</h2><div class="sr-siffror">
+    <div><span>Vakanta pass</span><b class="${k.behov.vakanser ? "minus" : ""}">${k.behov.vakanser}</b></div>
+    <div><span>Täckningsgrad</span><b>${String(k.behov.tackningsgrad).replace(".", ",")} %</b></div></div>
+    <p class="dampad liten" style="margin-top:8px">Efter registrerade störningar, utan omplanering.</p></section>`;
+}
+
+// ---------------------------------------------------------------- resultat
+function srAlternativkort() {
+  const alt = SR.omp.utfall.alternativ || {}, fore = SR.omp.utfall.fore.konsekvenser;
+  const kort = Object.entries(alt).map(([p, r]) => {
+    const k = r.konsekvenser, vald = SR.vald.punkt == null && SR.vald.profil === p;
+    const ok = r.status === "OPTIMAL" || r.status === "FEASIBLE";
+    return `<button class="sr-alt${vald ? " vald" : ""}" data-sr="valj" data-profil="${p}" aria-pressed="${vald}">
+      <span class="sr-alt-rubrik"><b>${SR_PROFIL[p][0]}</b>${srBevis(r)}</span><small>${SR_PROFIL[p][1]}</small>
+      ${ok && k ? `<span class="sr-alt-siffror"><span><b class="${k.behov.vakanser ? "minus" : "plus"}">${k.behov.vakanser}</b> vakanser</span><span><b>${k.arbetsmiljo.andrade_pass}</b> ändrade pass</span>
+        <span><b>${srKr(k.ekonomi.merkostnad_kr)}</b> merkostnad</span><span><b>${String(k.kvalitet.ordinarie_andel).replace(".", ",")} %</b> ordinarie</span></span>`
+        : `<span class="dampad liten">${esc(r.orsak || (r.fel || []).join(" ") || "Ingen lösning")}</span>`}</button>`;
+  }).join("");
+  const p = SR.vald.punkt != null ? SR.omp.utfall.avvagning?.punkter?.[SR.vald.punkt] : null;
+  return `<section class="kort"><div class="rubrikrad"><h2 style="margin:0">Alternativ</h2><span class="dampad liten">Före: ${fore.behov.vakanser} vakanta pass. Välj ett alternativ för att se schemat och konsekvenserna.</span></div>
+    <div class="sr-altgrid">${kort}</div>
+    ${p ? `<div class="banner info" style="margin-top:12px">${IKON.graf}<div><strong>Vald punkt på avvägningskurvan</strong>${p.antal_vakanser} vakanser med ${p.andringar} ändrade pass. ${srBevis(p)}</div></div>` : ""}</section>`;
+}
+
+function srBevis(r) {
+  if (r.status === "OPTIMAL" || r.optimalitet === "bevisad") return `<span class="niva sr-bevisad" data-tips="Lösaren har bevisat att inget alternativ med samma regler är bättre i någon av målnivåerna.">Bevisat optimal</span>`;
+  if (r.status === "FEASIBLE" || r.optimalitet === "genomforbar") return `<span class="niva sr-genomforbar" data-tips="Lösningen håller alla hårda regler, men tidsgränsen räckte inte för att bevisa att den är bäst.">Genomförbar</span>`;
+  return `<span class="niva sr-fel">${esc(r.status || "Ingen lösning")}</span>`;
+}
+
+function srKonsekvenskort() {
+  const a = srAlternativ(); if (!a?.konsekvenser) return "";
+  const k = a.konsekvenser, f = SR.omp.utfall.fore.konsekvenser;
+  const rad = (t, v, klass = "") => `<li><span>${t}</span><b class="${klass}">${v}</b></li>`;
+  return `<section class="kort"><h2>Konsekvenser</h2><div class="sr-kons">
+    <div><h3>Behov</h3><ul>${rad("Vakanta pass", `${f.behov.vakanser} → ${k.behov.vakanser}`, k.behov.vakanser ? "minus" : "plus")}${rad("Täckningsgrad", `${String(k.behov.tackningsgrad).replace(".", ",")} %`)}${rad("Saknad kompetens", k.behov.kompetensbrist, k.behov.kompetensbrist ? "minus" : "")}</ul></div>
+    <div><h3>Arbetsmiljö</h3><ul>${rad("Ändrade pass", k.arbetsmiljo.andrade_pass)}${rad("Berörda medarbetare", k.arbetsmiljo.berorda_personer)}${rad("Med mertid/övertid", k.arbetsmiljo.mertid_personer)}${rad("Kortaste vila, berörda", k.arbetsmiljo.kortaste_vila_h == null ? "–" : srTim(k.arbetsmiljo.kortaste_vila_h))}${rad("Extra helgpass", k.arbetsmiljo.extra_helgpass)}${k.arbetsmiljo.referens_minsta_kvar_h != null ? rad(k.arbetsmiljo.referens_typ === "ar" ? "Minsta kvar av årets mertid/övertid" : "Minsta kvar i beräkningsperioden", srTim(k.arbetsmiljo.referens_minsta_kvar_h), k.arbetsmiljo.referens_minsta_kvar_h < 8 ? "minus" : "") : ""}</ul></div>
+    <div><h3>Ekonomi</h3><ul>${rad("Merkostnad", srKr(k.ekonomi.merkostnad_kr))}${rad("Mertid/övertid", srTim(k.ekonomi.mertid_h))}${rad("Vikarietimmar", srTim(k.ekonomi.vikarie_h))}${k.ekonomi.ob_kr != null ? rad("OB för ändrade pass", srKr(k.ekonomi.ob_kr)) : ""}</ul>
+      <p class="dampad liten">Uppskattning${k.ekonomi.ob_kr != null ? " med OB enligt AB § 21" + (k.ekonomi.ob_prognos ? " (delvis prognos, inte avtal)" : "") : " utan OB"}${k.ekonomi.individuell_timkostnad ? ", individuell timkostnad där den finns" : ""}${k.ekonomi.schablon ? `, annars schablon ${k.ekonomi.timkostnad_kr} kr/h` : ""}. Ersätter inte lönesystemet.</p></div>
+    <div><h3>Kvalitet</h3><ul>${rad("Pass med ordinarie personal", `${String(k.kvalitet.ordinarie_andel).replace(".", ",")} %`)}${rad("Vikariepass", k.kvalitet.vikariepass)}</ul></div></div>
+    ${a.regelkontroll?.length ? `<div class="banner dalig" style="margin-top:10px">${IKON.stopp}<div><strong>Regelkontrollen hittade brott</strong>${a.regelkontroll.map(b => esc(b.person + ": " + b.text)).join("<br>")}</div></div>`
+      : `<div class="banner ok" style="margin-top:10px">${IKON.ok}<div><strong>Regelkontroll utan brott</strong>Granskad två gånger: inom omplaneringen och av den fristående regelkontrollen (dygnsvila, veckovila, rast och rastens placering).</div></div>`}
+    ${srAvvikelser()}</section>`;
+}
+
+function srAvvikelser() {
+  const u = srUnderlag(); if (!u) return "";
+  const l = u.lokala_regler, av = u.avvikelser || [];
+  const regler = l ? [l.helg && "lediga helger enligt grundschemat är lediga (varannan helg)", l.fredagskvall && "ingen fredagskväll före ledig helg",
+    l.block_max && `högst ${l.block_max} arbetsdagar i följd`, l.natt_max_i_rad && `nattpersonal högst ${l.natt_max_i_rad} nätter i rad`,
+    l.kvall_max_i_rad && `högst ${l.kvall_max_i_rad} kvällar i rad`, l.block_min && "inga nya enstaka arbetsdagar"].filter(Boolean) : [];
+  return `${regler.length ? `<p class="dampad liten" style="margin-top:10px"><b>Lokala regler som följs (inte avtal):</b> ${regler.join(", ")}.</p>` : ""}
+    ${av.map(t => `<div class="banner varn" style="margin-top:8px">${IKON.varning}<div><strong>Avvikelse</strong>${esc(t)}</div></div>`).join("")}`;
+}
+
+function srVakanskort() {
+  const a = srAlternativ(); if (!a) return "";
+  const meta = SR.omp.utfall.underlag.meta, vak = (a.vakanser || []).filter(s => meta[s]?.i_period);
+  if (!vak.length) return `<section class="kort"><h2>Kvarvarande vakanser</h2><div class="banner ok">${IKON.ok}<div><strong>Alla pass i behovet är bemannade</strong>Inga vakanser kvar i det valda alternativet.</div></div></section>`;
+  const bevisad = (a.steg || []).find(s => s.mal === "vakanser")?.bevisad ?? a.bevisad;
+  return `<section class="kort"><h2>Kvarvarande vakanser (${vak.length})</h2>
+    <p class="dampad liten">${bevisad ? "Lösaren har bevisat att det inte går att täcka fler pass utan att bryta en hård regel. Kedjor av byten är prövade." : (SR.omp?.utfall?.heuristik ? "Lättversionens sökning prövar byten i kedjor men kan inte bevisa att fler pass inte kan täckas. Webbtjänstens lösare kan bevisa det." : "Tidsgränsen räckte inte för att bevisa att fler pass inte kan täckas. Prova med längre tid per steg.")} Nedan: vad som hindrar varje kandidat att ta passet direkt.</p>
+    <ul class="sr-vaklista">${vak.sort((x, y) => meta[x].start.localeCompare(meta[y].start)).map(s => { const m = meta[s], hinder = (a.blockerande || {})[s] || [];
+      return `<li><details><summary><b>${SR_DELAR[m.dygnsdel]} ${esc(m.datum)} ${srKl(m.start)}–${srKl(m.slut)}</b>${m.kompetens ? ` <span class="niva">kräver ${esc(m.kompetens)}</span>` : ""} <span class="dampad liten">${hinder.length} kandidater prövade</span></summary>
+        <ul class="sr-hinder">${hinder.map(x => `<li><b>${esc(x.person)}</b>${x.regler.map(r => `<span class="niva sr-r-${r.kod.toLowerCase()}">${SR_REGEL[r.kod] || r.kod}</span> ${esc(r.text)}`).join(" ")}</li>`).join("") || "<li class='dampad'>Ingen i personalen kan arbeta den här dygnsdelen. Lägg till en vikarie.</li>"}</ul></details></li>`; }).join("")}</ul></section>`;
+}
+
+function srAvvagningskort() {
+  const av = SR.omp.utfall.avvagning; if (!av?.punkter?.length) return "";
+  if (av.punkter.length === 1) { const p = av.punkter[0];
+    return `<section class="kort"><h2>Avvägning: behovstäckning mot förändringar</h2><p class="dampad">Ingen avvägning behövs: ${p.antal_vakanser ? `${p.antal_vakanser} vakanser` : "alla vakanser täcks"} redan med minsta möjliga förändring (${p.andringar} ändrade pass, frånvarandes pass inräknade). ${srBevis(p)}</p></section>`; }
+  const P = av.punkter, W = 520, H = 230, m = { v: 46, h: 16, t: 28, b: 38 };
+  const maxA = Math.max(...P.map(p => p.andringar), 1), minA = Math.min(...P.map(p => p.andringar)), maxV = Math.max(...P.map(p => p.antal_vakanser), 1);
+  const x = a => m.v + (maxA === minA ? 0.5 : (a - minA) / (maxA - minA)) * (W - m.v - m.h), y = v => m.t + (1 - v / maxV) * (H - m.t - m.b);
+  const linje = P.map((p, i) => `${i ? "L" : "M"}${x(p.andringar).toFixed(1)},${y(p.antal_vakanser).toFixed(1)}`).join("");
+  const prickar = P.map((p, i) => { const vald = SR.vald.punkt === i;
+    return `<g class="sr-punkt${vald ? " vald" : ""}" data-sr="punkt" data-i="${i}" tabindex="0" role="button" aria-label="${p.antal_vakanser} vakanser med ${p.andringar} ändringar">
+      <circle cx="${x(p.andringar)}" cy="${y(p.antal_vakanser)}" r="${vald ? 9 : 7}"/><text x="${x(p.andringar)}" y="${y(p.antal_vakanser) - 13}" text-anchor="middle">${p.antal_vakanser}</text></g>`; }).join("");
+  return `<section class="kort"><div class="rubrikrad"><h2 style="margin:0">Avvägning: behovstäckning mot förändringar</h2></div>
+    <p class="dampad liten">Varje punkt är det minsta antalet vakanser som går med högst så många ändrade pass (frånvarandes pass räknas alltid). ${P.every(p => p.bevisad) ? "Alla punkter är bevisat optimala." : "Punkter utan bevis är genomförbara men kanske inte bäst."} Tryck på en punkt för att se den.</p>
+    <svg class="sr-avvagning" viewBox="0 0 ${W} ${H}" role="img" aria-label="Avvägningskurva">
+      <line x1="${m.v}" y1="${H - m.b}" x2="${W - m.h}" y2="${H - m.b}" class="axel"/><line x1="${m.v}" y1="${m.t}" x2="${m.v}" y2="${H - m.b}" class="axel"/>
+      <text x="${(W + m.v) / 2}" y="${H - 8}" text-anchor="middle" class="etikett">Ändrade pass (${minA}–${maxA})</text>
+      <text x="14" y="${(H - m.b + m.t) / 2}" text-anchor="middle" class="etikett" transform="rotate(-90 14 ${(H - m.b + m.t) / 2})">Vakanser</text>
+      <path d="${linje}" class="kurva"/>${prickar}</svg></section>`;
+}
+
+function srBeslutskort() {
+  const o = SR.omp, a = srAlternativ(), kanGodkanna = st.session?.far_godkanna;
+  if (o.status !== "klar") return `<section class="kort"><h2>${esc(o.namn)}</h2><p class="dampad">${o.status === "fel" ? "Beräkningen misslyckades." : "Beräknas …"}</p></section>`;
+  const valText = SR.vald.punkt != null ? `punkt ${SR.vald.punkt + 1} på avvägningskurvan` : `profilen ${SR_PROFIL[SR.vald.profil][0].toLowerCase()}`;
+  const ok = a && (a.status === "OPTIMAL" || a.status === "FEASIBLE") && !a.regelkontroll?.length;
+  const h = o.handelser;
+  let beslut = "";
+  if (o.beslut === "godkand") {
+    const v = o.vald || {};
+    beslut = `<div class="banner ok">${IKON.ok}<div><strong>Godkänd som faktisk planering</strong>${v.punkt != null ? `Punkt ${v.punkt + 1}` : SR_PROFIL[v.profil]?.[0]} · ${esc(o.beslutad_av || "")} ${o.beslutad_tid ? datum(o.beslutad_tid) : ""}${o.kommentar ? `<br>”${esc(o.kommentar)}”` : ""}</div></div>`;
+  } else if (o.beslut === "forkastad") {
+    beslut = `<div class="banner varn">${IKON.varning}<div><strong>Förkastad</strong>${esc(o.beslutad_av || "")}${o.kommentar ? ` · ”${esc(o.kommentar)}”` : ""}</div></div>`;
+  } else {
+    beslut = `<p class="dampad liten">Valt: <b>${valText}</b>. Grundschemat ändras inte. Ett godkänt förslag sparas som faktisk planering och blir utgångsläge för nästa omplanering.</p>
+      <label for="sr-kommentar">Kommentar (valfri)</label><input id="sr-kommentar" maxlength="500" placeholder="T.ex. stämt av med berörda">
+      <div class="sr-beslutknappar"><button class="primar" data-sr="godkann" ${ok && kanGodkanna ? "" : "disabled"}>${IKON.ok} Godkänn</button><button data-sr="forkasta">Förkasta</button></div>
+      ${!kanGodkanna ? `<p class="dampad liten">Bara en chef kan godkänna här.</p>` : ""}${!ok ? `<p class="dampad liten">Alternativet kan inte godkännas.</p>` : ""}`;
+  }
+  return `<section class="kort"><h2>${esc(o.namn)}</h2>
+    <p class="dampad liten">${h.franvaro.length} frånvaro · ${h.vakanser.length} vakanser · ${h.behov.length} behovsändringar · ${h.las.pass.length + h.las.dagar.length + h.las.personer.length} låsningar · skapad av ${esc(o.skapad_av || "")}</p>
+    ${beslut}
+    <div class="sr-beslutknappar" style="margin-top:12px">${SR_MILJO.server ? `<a class="knapp" href="api/smart-repair/${o.id}/excel?${SR.vald.punkt != null ? "punkt=" + SR.vald.punkt : "profil=" + SR.vald.profil}" download>${IKON.ladda} Excel</a>` : `<button data-sr="excel">${IKON.ladda} Excel</button>`}
+      ${SR_MILJO.holly ? `<button data-sr="holly" data-tips="Strukturerat underlag som assistenten Holly kan förklara. Inga namn, inga ändringar.">Underlag till Holly</button>` : ""}</div></section>`;
+}
+
+function srHistorik() {
+  const l = SR.historik || []; if (!l.length) return "";
+  const beslut = { godkand: "godkänd", forkastad: "förkastad" };
+  return `<section class="kort"><div class="rubrikrad"><h2 style="margin:0">Tidigare omplaneringar</h2>${SR_MILJO.logg ? `<button class="liten" data-sr="logg">Revisionslogg</button>` : ""}</div>
+    <ul class="sr-historik">${l.slice(0, 12).map(o => `<li><a href="#/e/${SR.eid}/smart-repair/${o.id}">${esc(o.namn)}</a><span class="dampad liten">${esc(o.status)}${o.beslut ? " · " + beslut[o.beslut] : ""} · ${datum(o.skapad)}</span></li>`).join("")}</ul>
+    <div id="sr-logg"></div></section>`;
+}
+
+// ---------------------------------------------------------------- panel för att registrera
+function srPanel(innehall) {
+  srStangPanel();
+  const el = document.createElement("div");
+  el.id = "sr-panel"; el.className = "redpanel"; el.setAttribute("role", "dialog");
+  el.innerHTML = `<div class="rubrikrad" style="margin-bottom:8px">${innehall.rubrik}<button class="liten" data-sr="stang" aria-label="Stäng">✕</button></div>${innehall.html}`;
+  document.body.appendChild(el);
+  el.querySelector("select, input, button:not([data-sr=stang])")?.focus();
+}
+function srStangPanel() { document.getElementById("sr-panel")?.remove(); }
+const srOrsakVal = (id, utan = []) => `<select id="${id}">${Object.entries(SR_ORSAK).filter(([k]) => !utan.includes(k)).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>`;
+
+function srPassPanel(sid) {
+  const m = srUnderlag().meta[sid]; if (!m) return;
+  const h = SR.handelser, harFranvaro = h.franvaro.some(f => f.pass_id === sid), last = h.las.pass.includes(sid);
+  if (m.ursprung !== "grundschema" && m.ursprung !== "faktisk") return;
+  srPanel({ rubrik: `<h2 style="margin:0">${esc(m.grund || "")} · ${SR_DELAR[m.dygnsdel] || ""} ${esc(m.datum)} ${srKl(m.start)}–${srKl(m.slut)}</h2>`,
+    html: `${m.franvaro ? `<div class="banner varn" style="margin-bottom:10px">${IKON.varning}<div><strong>${esc(SR_ORSAK[m.franvaro] || "Vakant")}</strong>Ta bort händelsen i listan för att ångra.</div></div>` : ""}
+      ${m.last && !last ? `<p class="dampad liten">Passet är låst (kontext eller låst dag/medarbetare).</p>` : ""}
+      ${!m.franvaro && !m.last ? `<div class="falt"><div><label for="sr-orsak">Orsak</label>${srOrsakVal("sr-orsak")}</div></div>
+      <div class="sr-beslutknappar" style="margin-top:10px"><button class="primar" data-sr="franvaro-pass" data-sid="${esc(sid)}">Frånvaro detta pass</button>
+        <button data-sr="franvaro-dag" data-sid="${esc(sid)}">Frånvaro hela dagen</button><button data-sr="vakant-pass" data-sid="${esc(sid)}">Gör passet vakant</button></div>` : ""}
+      ${!m.franvaro && !harFranvaro && (!m.last || last) ? `<div class="sr-beslutknappar" style="margin-top:10px"><button data-sr="las-pass" data-sid="${esc(sid)}">${IKON[last ? "olast" : "las"]} ${last ? "Lås upp passet" : "Lås passet"}</button></div>` : ""}` });
+}
+
+function srPersonPanel(pid) {
+  const h = SR.handelser, last = h.las.personer.includes(pid), vakant = h.vakanser.some(v => v.person === pid);
+  srPanel({ rubrik: `<h2 style="margin:0">${esc(pid)}</h2>`,
+    html: `<h3 style="margin-top:0">Frånvaro under flera dagar</h3><div class="falt">
+      <div><label for="sr-pf">Från</label><input type="date" id="sr-pf" value="${SR.fran}" min="${SR.fran}" max="${SR.till}"></div>
+      <div><label for="sr-pt">Till</label><input type="date" id="sr-pt" value="${SR.fran}" min="${SR.fran}" max="${SR.till}"></div>
+      <div><label for="sr-orsak">Orsak</label>${srOrsakVal("sr-orsak")}</div></div>
+      <div class="sr-beslutknappar" style="margin-top:10px"><button class="primar" data-sr="franvaro-person" data-pid="${esc(pid)}">Registrera frånvaro</button></div>
+      <h3>Övrigt</h3><div class="sr-beslutknappar"><button data-sr="las-person" data-pid="${esc(pid)}">${IKON[last ? "olast" : "las"]} ${last ? "Lås upp medarbetaren" : "Lås medarbetaren"}</button>
+      ${vakant ? "" : `<button data-sr="vakant-tjanst" data-pid="${esc(pid)}">Vakant tjänst hela perioden</button>`}</div>
+      <p class="dampad liten" style="margin-top:8px">En låst medarbetare behåller sina pass och får inga nya.</p>` });
+}
+
+function srDagPanel(ds) {
+  const last = SR.handelser.las.dagar.includes(ds), komp = (st.indata?.kompetenser || []);
+  srPanel({ rubrik: `<h2 style="margin:0">${esc(ds)}</h2>`,
+    html: `<h3 style="margin-top:0">Ändrat behov</h3><div class="falt">
+      <div><label for="sr-bdel">Dygnsdel</label><select id="sr-bdel">${Object.entries(SR_DELAR).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></div>
+      <div><label for="sr-bant">Ändring</label><input id="sr-bant" type="number" min="-10" max="10" value="1"></div>
+      ${komp.length ? `<div><label for="sr-bkomp">Kräver kompetens</label><select id="sr-bkomp"><option value="">Ingen</option>${komp.map(k => `<option value="${esc(k.id)}">${esc(k.namn || k.id)}</option>`).join("")}</select></div>` : ""}</div>
+      <div class="sr-beslutknappar" style="margin-top:10px"><button class="primar" data-sr="behov" data-ds="${ds}">Lägg till behovsändring</button></div>
+      <h3>Låsning</h3><div class="sr-beslutknappar"><button data-sr="las-dag" data-ds="${ds}">${IKON[last ? "olast" : "las"]} ${last ? "Lås upp dagen" : "Lås alla pass denna dag"}</button></div>` });
+}
+
+// ---------------------------------------------------------------- händelser
+async function srUppdatera() { srStangPanel(); await srForhandsvisa(); srRita(); }
+const srVaxla = (lista, v) => { const i = lista.indexOf(v); if (i >= 0) lista.splice(i, 1); else lista.push(v); };
+
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-sr]");
+  if (!el || !SR) return;
+  const g = el.dataset.sr, h = SR.handelser;
+  try {
+    switch (g) {
+      case "stang": return srStangPanel();
+      case "pass": if (!SR.omp) srPassPanel(el.dataset.sid); return;
+      case "vakant": return;
+      case "person": if (!SR.omp) srPersonPanel(el.dataset.pid); return;
+      case "dag": if (!SR.omp) srDagPanel(el.dataset.ds); return;
+      case "visa": SR.visa = el.dataset.v; return srRita();
+      case "valj": SR.vald = { profil: el.dataset.profil }; SR.visa = "efter"; return srRita();
+      case "punkt": SR.vald = { punkt: +el.dataset.i }; SR.visa = "efter"; return srRita();
+      case "franvaro-pass": h.franvaro.push({ pass_id: el.dataset.sid, orsak: $("#sr-orsak").value }); return srUppdatera();
+      case "franvaro-dag": { const m = srUnderlag().meta[el.dataset.sid]; h.franvaro.push({ person: m.grund, fran: m.datum, till: m.datum, orsak: $("#sr-orsak").value }); return srUppdatera(); }
+      case "franvaro-person": { const f = $("#sr-pf").value, t = $("#sr-pt").value;
+        if (!f || !t || t < f) return meddela("Kontrollera datumen.");
+        h.franvaro.push({ person: el.dataset.pid, fran: f, till: t, orsak: $("#sr-orsak").value }); return srUppdatera(); }
+      case "vakant-pass": h.vakanser.push({ pass_id: el.dataset.sid }); return srUppdatera();
+      case "vakant-tjanst": h.vakanser.push({ person: el.dataset.pid }); return srUppdatera();
+      case "las-pass": srVaxla(h.las.pass, el.dataset.sid); return srUppdatera();
+      case "las-person": srVaxla(h.las.personer, el.dataset.pid); return srUppdatera();
+      case "las-dag": srVaxla(h.las.dagar, el.dataset.ds); return srUppdatera();
+      case "behov": { const n = parseInt($("#sr-bant").value, 10); if (!n) return meddela("Ange en ändring, till exempel 1 eller −1.");
+        const b = { datum: el.dataset.ds, dygnsdel: $("#sr-bdel").value, andring: n }; const k = $("#sr-bkomp")?.value; if (k) b.kompetens = k;
+        h.behov.push(b); return srUppdatera(); }
+      case "bort": { const t = el.dataset.typ, i = +el.dataset.i;
+        if (t.startsWith("las-")) h.las[t.slice(4)].splice(i, 1); else h[t].splice(i, 1); return srUppdatera(); }
+      case "bort-vik": SR.inst.vikarier.splice(+el.dataset.i, 1); return srUppdatera();
+      case "optimera": {
+        el.disabled = true;
+        const r = await api("POST", `enheter/${SR.eid}/smart-repair`, srKropp());
+        location.hash = `#/e/${SR.eid}/smart-repair/${r.id}`; return;
+      }
+      case "ny": { const behall = { fran: SR.fran, till: SR.till, inst: SR.inst, vikter: SR.vikter, tid: SR.tid };
+        SR = { ...srNyttLage(SR.eid), ...behall }; location.hash = `#/e/${SR.eid}/smart-repair`; return; }
+      case "godkann": case "forkasta": {
+        const kropp = { beslut: g === "godkann" ? "godkand" : "forkastad", kommentar: $("#sr-kommentar")?.value || null };
+        if (g === "godkann") Object.assign(kropp, SR.vald.punkt != null ? { punkt: SR.vald.punkt } : { profil: SR.vald.profil });
+        if (g === "godkann" && !confirm("Godkänna förslaget som faktisk planering? Grundschemat ändras inte.")) return;
+        SR.omp = await api("POST", `smart-repair/${SR.omp.id}/beslut`, kropp);
+        SR.historik = await api("GET", `enheter/${SR.eid}/smart-repair`).catch(() => SR.historik);
+        meddela(g === "godkann" ? "Förslaget är godkänt som faktisk planering." : "Förslaget är förkastat."); return srRita();
+      }
+      case "excel": if (SR_MILJO.excel) await SR_MILJO.excel(SR.omp, SR.vald); return;
+      case "holly": {
+        const d = await api("GET", `smart-repair/${SR.omp.id}/holly`);
+        const blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `holly_omplanering_${SR.omp.id}.json`; a.click();
+        meddela("Underlaget för Holly är hämtat. Integrationen är förberedd men inte påslagen."); return;
+      }
+      case "logg": {
+        const l = await api("GET", `enheter/${SR.eid}/revisionslogg`);
+        const T = { omplanering_skapad: "Omplanering skapad", omplanering_beraknad: "Beräknad", omplanering_godkand: "Godkänd", omplanering_forkastad: "Förkastad", omplanering_export: "Export" };
+        $("#sr-logg").innerHTML = `<h3>Revisionslogg</h3><ul class="sr-historik">${l.map(r => `<li><span><b>${esc(T[r.handelse] || r.handelse)}</b> ${esc(r.objekt || "")}</span><span class="dampad liten">${esc(r.anvandare || "system")} · ${datum(r.tid)}</span></li>`).join("") || "<li class='dampad'>Tomt.</li>"}</ul>`;
+        return;
+      }
+    }
+  } catch (err) { if (err.message !== "Logga in först.") { meddela(err.message); el.disabled = false; } }
+});
+
+function srBind() {
+  const f = $("#sr-fran"), t = $("#sr-till");
+  const andraPeriod = async () => {
+    if (!f.value || !t.value) return;
+    if (t.value < f.value) return meddela("Slutdatum är före startdatum.");
+    SR.fran = f.value; SR.till = t.value;
+    // händelser som hamnar utanför perioden tas bort
+    const h = SR.handelser, inne = d => d >= SR.fran && d <= SR.till;
+    h.franvaro = h.franvaro.filter(x => x.pass_id || (inne(x.fran) && inne(x.till)));
+    h.behov = h.behov.filter(x => inne(x.datum)); h.las.dagar = h.las.dagar.filter(inne);
+    await srUppdatera();
+  };
+  if (f) f.onchange = andraPeriod;
+  if (t) t.onchange = andraPeriod;
+  const vf = $("#sr-vikform");
+  if (vf) vf.onsubmit = async e => {
+    e.preventDefault();
+    const idv = $("#sr-vikid").value.trim();
+    if (!/^[A-Za-z0-9_-]+$/.test(idv)) return meddela("Ange en id-kod med bokstäver och siffror, inga namn.");
+    if (SR.inst.vikarier.some(v => v.id === idv) || srUnderlag()?.personal.some(p => p.id === idv)) return meddela("Id-koden finns redan.");
+    SR.inst.vikarier.push({ id: idv, dygnsdelar: $("#sr-vikdel").value.split(","), kompetenser: [], max_pass: 5 });
+    await srUppdatera();
+  };
+  const num = (sel, fn) => { const el = $(sel); if (el) el.onchange = () => { fn(el.value); }; };
+  num("#sr-mertid", v => { SR.inst.max_extra_minuter_vecka = Math.max(0, Math.round(parseFloat(String(v).replace(",", ".")) * 60) || 0); srUppdatera(); });
+  num("#sr-timkost", v => { SR.inst.timkostnad_kr = parseFloat(v) || null; });
+  num("#sr-tid", v => { SR.tid = Math.min(20, Math.max(0.5, parseFloat(v) || 2)); });
+  const tim = v => Math.max(0, Math.round(parseFloat(String(v).replace(",", ".")) * 60) || 0);
+  num("#sr-ar", v => { SR.inst.max_extra_minuter_ar = Math.min(30000, tim(v)); srUppdatera(); });
+  num("#sr-snitt", v => { SR.inst.max_snitt_minuter_vecka = Math.min(2880, Math.max(600, tim(v))); srUppdatera(); });
+  num("#sr-berp", v => { SR.inst.berakningsperiod_manader = Math.min(12, Math.max(1, parseInt(v) || 4)); srUppdatera(); });
+  const ch = (sel, fn) => { const el = $(sel); if (el) el.onchange = () => fn(el.checked); };
+  ch("#sr-ob", v => { SR.inst.ob = v; srUppdatera(); });
+  ch("#sr-enstaka", v => { SR.inst.tillat_enstaka_pass = v; srUppdatera(); });
+  document.querySelectorAll("[data-vikt]").forEach(el => { el.oninput = () => { SR.vikter[el.dataset.vikt] = +el.value; $("#sr-vv-" + el.dataset.vikt).textContent = el.value; }; });
+  document.querySelectorAll(".sr-punkt").forEach(el => { el.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.dispatchEvent(new MouseEvent("click", { bubbles: true })); } }; });
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") srStangPanel(); });
+window.addEventListener("hashchange", srStangPanel);
+</script>
 <script type="application/json" id="exempel">[{"namn": "Grundfall, sex veckor", "beskrivning": "Grundfall: 6 veckor, cykliskt, tio med dag/kväll och två nattpersoner. Halva gruppen har 28 pass och halva 29, som i ett 12-veckorsschema med två delperioder. Ska gå att lösa utan avtalsbrott.", "indata": {"enhet": "Test – sex veckor", "veckor": 6, "cykliskt": true, "behov": {"vardag": {"morgon": 3, "kvall": 3, "natt": 1}, "helg": {"morgon": 2, "kvall": 2, "natt": 1}}, "personal": [{"id": "A1", "grad": 1.0, "antal_pass": 28}, {"id": "A2", "grad": 1.0, "antal_pass": 29}, {"id": "A3", "grad": 1.0, "antal_pass": 28}, {"id": "A4", "grad": 1.0, "antal_pass": 29}, {"id": "A5", "grad": 1.0, "antal_pass": 28}, {"id": "A6", "grad": 1.0, "antal_pass": 29}, {"id": "B1", "grad": 0.8, "antal_pass": 28}, {"id": "B2", "grad": 0.8, "antal_pass": 29}, {"id": "C1", "grad": 0.75, "antal_pass": 28}, {"id": "C2", "grad": 0.75, "antal_pass": 29}, {"id": "N1", "grad": 1.0, "dygnsdelar": ["natt"]}, {"id": "N2", "grad": 1.0, "dygnsdelar": ["natt"]}]}}, {"namn": "Helgrotation med undantag", "beskrivning": "Helgrotation: åtta med dag/kväll på fyra veckor. Två har fast helggrupp (A och B), en arbetar tre helger av fyra, en arbetar inga helger, övriga varannan helg med grupp som väljs av lösaren. Ska gå att lösa, och granskningen ska visa att varje person följer sin helgfrekvens.", "indata": {"enhet": "Test – helgrotation", "veckor": 4, "cykliskt": true, "behov": {"vardag": {"morgon": 2, "kvall": 2}, "helg": {"morgon": 2, "kvall": 1}}, "personal": [{"id": "H1", "grad": 1.0, "helggrupp": "A"}, {"id": "H2", "grad": 1.0, "helggrupp": "B"}, {"id": "H3", "grad": 1.0}, {"id": "H4", "grad": 0.9}, {"id": "H5", "grad": 0.8}, {"id": "H6", "grad": 0.75, "helgfrekvens": "3/4"}, {"id": "H7", "grad": 1.0, "helgfrekvens": "ingen"}, {"id": "H8", "grad": 0.85}]}}, {"namn": "Fredagsregeln ger vakanser", "beskrivning": "Fredagsregeln: åtta med dag/kväll på fyra veckor, varannan helg, så fyra arbetar varje helg. Fredag kväll behövs tre, lördag morgon två. Den som är ledig helgen får inte arbeta fredag kväll, och den som arbetar fredag kväll kan inte ta morgon på lördagen. Fem behövs men fyra finns, så varje helg får en vakans. Balansen ska förutsäga fyra vakanta pass.", "indata": {"enhet": "Test – fredagsregeln", "veckor": 4, "cykliskt": true, "behov": {"vardag": {"morgon": 2, "kvall": 2}, "fre": {"morgon": 2, "kvall": 3}, "helg": {"morgon": 2, "kvall": 1}}, "personal": [{"id": "F1", "grad": 1.0}, {"id": "F2", "grad": 1.0}, {"id": "F3", "grad": 0.9}, {"id": "F4", "grad": 0.9}, {"id": "F5", "grad": 0.8}, {"id": "F6", "grad": 0.8}, {"id": "F7", "grad": 0.75}, {"id": "F8", "grad": 0.75}]}}, {"namn": "Möte en gång per period", "beskrivning": "Möte en gång per period: tisdag 13:30–15:30 jämna veckor (vecka 2 och 4). Alla i dag- och kvällsgruppen deltar en gång, så ungefär hälften går varje tillfälle. Minst 2 ska vara kvar på golvet under mötet. Nattpersonalen deltar inte (deras pass täcker inte mötet). Ska gå att lösa utan avtalsbrott och utan saknade deltagare.", "indata": {"enhet": "Exempel – möte en gång per period", "veckor": 4, "cykliskt": true, "behov": {"vardag": {"morgon": 3, "kvall": 3, "natt": 1}, "helg": {"morgon": 3, "kvall": 2, "natt": 1}}, "personal": [{"id": "A1", "grad": 1}, {"id": "A2", "grad": 1}, {"id": "A3", "grad": 1}, {"id": "A4", "grad": 0.9}, {"id": "A5", "grad": 0.9}, {"id": "A6", "grad": 0.9}, {"id": "A7", "grad": 0.85}, {"id": "A8", "grad": 0.85}, {"id": "A9", "grad": 0.8}, {"id": "A10", "grad": 0.8}, {"id": "A11", "grad": 0.75}, {"id": "A12", "grad": 0.75}, {"id": "A13", "grad": 0.75}, {"id": "N1", "grad": 1, "dygnsdelar": ["natt"]}, {"id": "N2", "grad": 0.9, "dygnsdelar": ["natt"]}, {"id": "N3", "grad": 0.75, "dygnsdelar": ["natt"]}], "aktiviteter": [{"id": "MOTE", "namn": "Personalmöte", "typ": "mote", "dagar": ["tis"], "veckor": "jämna", "start": "13:30", "slut": "15:30", "varje_person": 1, "minst_pa_golvet": 2}], "onskemal": []}}]</script>
 <script>
 "use strict";
@@ -6855,7 +8457,7 @@ async function oppna(e, opt = {}) {
   $("#sida").innerHTML = `
     <header class="kort"><div class="rad"><button class="lank" data-g="tillbaka">‹ Enheter</button><span class="dampad liten">${lager.typ === "konto" ? "Sparas automatiskt" : "Sparas i webbläsaren"}</span></div>
       <label for="namn" style="margin-top:6px">${st.org ? ORG.ikon(st.org, e, GUIDE.HUS) : ""}Enhet${st.org && e.org && ORG.finns(st.org, e.org) ? ` <span class="org-etikett" style="--ef:${ORG.enhetsfarg(st.org, e)}">${esc(ORG.sokvag(st.org, e.org))}</span>` : ""}</label><input id="namn" value="${esc(e.namn)}" style="font-weight:600;font-size:18px">
-      <div class="chips" style="margin-top:10px"><button class="primar" data-g="senaste" id="senaste-knapp" hidden>‹ Till schemat</button><button data-g="simulering">Simulering</button><button data-g="kalender">📅 Kalender</button><button data-g="till-aktiviteter">★ Aktiviteter (APT m.m.)</button></div></header>
+      <div class="chips" style="margin-top:10px"><button class="primar" data-g="senaste" id="senaste-knapp" hidden>‹ Till schemat</button><button data-g="simulering">Simulering</button><button data-g="kalender">📅 Kalender</button><button data-g="smart-repair" title="Planera om ett godkänt schema vid frånvaro eller ändrat behov">🛠 Smart Repair</button><button data-g="till-aktiviteter">★ Aktiviteter (APT m.m.)</button></div></header>
     <section class="kort" id="kontroll"></section>
     <section class="kort"><div class="flikar" role="tablist">${[["personal", "Personal"], ["team", "Team"], ["kompetens", "Kompetens"], ["behov", "Behov"], ["onskemal", "Önskemål"], ["aktiviteter", "Aktiviteter"], ["balans", "Bemanningsbalans"], ["regler", "Regler"], ["period", "Period"]].map(([k, t]) =>
       `<button role="tab" data-g="flik" data-f="${k}" aria-selected="${st.flik === k}">${t}</button>`).join("")}</div><div id="flik"></div></section>
@@ -7618,7 +9220,7 @@ function ritaResultat() {
     <div class="banner ${!ok ? "dalig" : res.kpi.vakanta_pass ? "varn" : "ok"}" style="margin-top:10px"><strong>${!ok ? `${brott.length} hårda regler bryts` : res.kpi.vakanta_pass ? `Schema klart, med ${vakText(res.kpi.vakanta_pass)}` : "Schema klart, utan vakanser och avtalsbrott"}</strong>
       <span class="liten">${res.veckor} veckor${res.cykliskt ? ", cykliskt" : ""} · ${Object.keys(res.schema).length} personer${typeof res.sekunder === "number" ? ` · ${sv(res.sekunder)} s` : ""}${typeof k.balans === "number" ? ` · bemanningsbalansen förutsåg ${vakText(k.balans)}` : ""}</span></div>
     ${st.red ? "" : godkannandeRuta(k, brott.length)}
-    ${st.red ? "" : `<div class="atgarder"><button class="atgard huvud" data-g="nytt-schema"><span aria-hidden="true">🤖</span>Lägg nytt schema</button><button class="atgard" data-g="tre-alternativ" title="Medarbetarstyrt, verksamhetsstyrt och ekonomistyrt"><span aria-hidden="true">⚖</span>Tre alternativ</button><button class="atgard" data-g="kalender" title="Godkända scheman vecka för vecka"><span aria-hidden="true">📅</span>Kalender</button></div>
+    ${st.red ? "" : `<div class="atgarder"><button class="atgard huvud" data-g="nytt-schema"><span aria-hidden="true">🤖</span>Lägg nytt schema</button><button class="atgard" data-g="tre-alternativ" title="Medarbetarstyrt, verksamhetsstyrt och ekonomistyrt"><span aria-hidden="true">⚖</span>Tre alternativ</button><button class="atgard" data-g="kalender" title="Godkända scheman vecka för vecka"><span aria-hidden="true">📅</span>Kalender</button><button class="atgard" data-g="smart-repair" title="Planera om ett godkänt schema vid frånvaro eller ändrat behov"><span aria-hidden="true">🛠</span>Smart Repair</button></div>
       <div class="andra-rad"><span>Ändra</span>${[["personal", "Personal"], ["behov", "Behov"], ["onskemal", "Önskemål"], ["aktiviteter", "★ Aktiviteter"], ["regler", "Regler"], ["period", "Period"], ["balans", "Balans"]].map(([f, t]) => `<button data-g="andra-inst" data-f="${f}">${t}</button>`).join("")}</div>`}
     <div class="flikrad" role="group" aria-label="Visa">${F.map(([f, t]) => `<button data-g="rflik" data-f="${f}" aria-pressed="${flik === f}">${t}</button>`).join("")}</div></header>`;
   if (flik === "oversikt") h += ritaOversikt(k, brott);

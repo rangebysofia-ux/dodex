@@ -106,6 +106,11 @@ class Person(Strikt):
     kompetenser: list[str] = Field(default_factory=list)
     # jour efter kvällspasset (när enheten har jour); false = den här personen har inte jour
     jour: Optional[bool] = None
+    # anställnings-id (en id-kod, aldrig namn eller personnummer) som kopplar samma medarbetare i flera enheter.
+    # Smart Repair räknar då pass i de andra enheterna i vila och arbetstid (docs/smart-repair.md).
+    anstallning: Optional[str] = Field(default=None, min_length=1, max_length=30, pattern=r"^[A-Za-z0-9_-]+$")
+    # individuell timkostnad (lön och PO, kr per timme) för Smart Repairs kostnadsuppskattning; annars enhetens
+    timkostnad_kr: Optional[float] = Field(default=None, gt=0, le=10000)
 
     @field_validator("dygnsdelar")
     @classmethod
@@ -527,6 +532,8 @@ def _text(e, indata) -> list[str]:
     text = mallar.get(typ, e["msg"])
     if typ == "less_than_equal" and loc and loc[-1] == "grad":
         text = "får vara högst 1 (100 %)"
+    if typ == "string_pattern_mismatch" and loc and loc[-1] == "anstallning":
+        text = "får bara innehålla bokstäver, siffror, - och _ (en id-kod, inget namn)"
     return [f"{plats}: {text}" if plats else text]
 
 

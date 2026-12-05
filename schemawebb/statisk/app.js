@@ -276,7 +276,7 @@ function ritaFlik() {
   switch (st.flik) {
     case "personal": return `
       <p class="dampad liten">Använd id-koder, inte namn. Antal pass räknas ut från perioden om fältet är tomt. Alla arbetar varannan helg om inget undantag anges.</p>
-      <div class="rull"><table class="form personal"><thead><tr><th>Id</th><th>Grad %</th><th>Arbetar</th><th>Helger</th><th title="Extra helgpass: en lördag eller söndag en ledig helg, ersätter ett vardagspass">Extra helg</th><th>Grupp</th><th title="Antal pass under perioden">Pass</th>${(i.team || []).length ? "<th>Team</th>" : ""}<th></th></tr></thead><tbody>
+      <div class="rull"><table class="form personal"><thead><tr><th>Id</th><th>Grad %</th><th>Arbetar</th><th>Helger</th><th title="Extra helgpass: en lördag eller söndag en ledig helg, ersätter ett vardagspass">Extra helg</th><th>Grupp</th><th title="Antal pass under perioden">Pass</th>${(i.team || []).length ? "<th>Team</th>" : ""}<th title="Anställnings-id: samma id-kod i flera enheter kopplar ihop medarbetaren, så att Smart Repair räknar pass i de andra enheterna i vila och arbetstid">Anst.-id</th><th title="Individuell timkostnad (lön och PO) för Smart Repairs kostnadsuppskattning. Tomt = enhetens.">kr/h</th><th></th></tr></thead><tbody>
       ${i.personal.map((p, n) => {
         const del = (p.dygnsdelar || ["morgon", "kvall"]).join(",");
         return `<tr>
@@ -288,10 +288,12 @@ function ritaFlik() {
           <td data-l="Helggrupp"><select data-s="personal.${n}.helggrupp" data-t="valfri" aria-label="Helggrupp"><option value="">Auto</option><option${p.helggrupp === "A" ? " selected" : ""}>A</option><option${p.helggrupp === "B" ? " selected" : ""}>B</option></select></td>
           <td data-l="Antal pass"><input data-s="personal.${n}.antal_pass" data-t="pass" value="${esc(Array.isArray(p.antal_pass) ? p.antal_pass.join(", ") : p.antal_pass ?? "")}" placeholder="auto" style="width:70px" aria-label="Antal pass"></td>
           ${(i.team || []).length ? `<td data-l="Team"><select data-s="personal.${n}.team" data-t="valfri" aria-label="Hemteam"><option value="">Inget</option>${i.team.map(t => `<option value="${esc(t.id)}"${t.id === p.team ? " selected" : ""}>${esc(t.namn || t.id)}</option>`).join("")}</select></td>` : ""}
+          <td data-l="Anställnings-id"><input data-s="personal.${n}.anstallning" data-t="valfri" value="${esc(p.anstallning || "")}" placeholder="–" style="width:84px" aria-label="Anställnings-id (id-kod, kopplar enheter)"></td>
+          <td data-l="Timkostnad kr/h"><input data-s="personal.${n}.timkostnad_kr" data-t="tal" type="number" min="1" step="1" value="${p.timkostnad_kr ?? ""}" placeholder="enhet" style="width:74px" aria-label="Individuell timkostnad, kr per timme"></td>
           <td class="bort"><button class="liten fara" data-g="ta-bort-person" data-n="${n}" aria-label="Ta bort ${esc(p.id)}">×</button></td></tr>`;
       }).join("")}</tbody></table></div>
       <p style="margin-top:12px" class="chips"><button data-g="ny-person">+ Person</button> <button data-g="ny-person" data-natt="1">+ Nattperson</button></p>
-      <p class="dampad liten">Gult betyder undantag: från varannan helg, eller från jämn fördelning mellan morgon och kväll. Helggrupp A arbetar helgerna i vecka 1, 3, 5 … Extra helg: så många lördagar eller söndagar på lediga helger får personen ta under perioden, ett pass per helg. De ersätter pass på vardagar och används där schemat behöver dem.</p>`;
+      <p class="dampad liten">Gult betyder undantag: från varannan helg, eller från jämn fördelning mellan morgon och kväll. Helggrupp A arbetar helgerna i vecka 1, 3, 5 … Extra helg: så många lördagar eller söndagar på lediga helger får personen ta under perioden, ett pass per helg. De ersätter pass på vardagar och används där schemat behöver dem. Anst.-id: samma id-kod (inget namn eller personnummer) på samma medarbetare i flera enheter, så att Smart Repair tar hänsyn till pass i de andra enheterna. kr/h: individuell timkostnad för Smart Repairs kostnadsuppskattning.</p>`;
 
     case "kompetens": return KOMP.flik(i, st.kompetenser);
     case "team": {
@@ -1006,6 +1008,8 @@ document.addEventListener("click", async e => {
       case "logga-ut": await api("POST", "logga-ut"); visaInloggning(); break;
       case "kal-flytta": st.kalForskj = +el.dataset.v ? (st.kalForskj || 0) + +el.dataset.v : 0; return visaKalender(st.enhet.id);
       case "org-red": st.orgRed = !st.orgRed; return visaEnheter();
+      case "konto-enheter": st.kontoEnheter = el.dataset.n; return visaKonton();
+      case "konto-enheter-avbryt": st.kontoEnheter = null; return visaKonton();
       case "konto-bort":
         if (el.dataset.ok !== "1") { el.dataset.ok = "1"; el.textContent = "Säker?"; setTimeout(() => { el.dataset.ok = ""; el.textContent = "Ta bort"; }, 4000); return; }
         await api("DELETE", "anvandare/" + encodeURIComponent(el.dataset.n)); meddela("Kontot är borttaget."); visaKonton(); break;
@@ -1334,8 +1338,16 @@ async function visaKonton() {
   const ROLL = { chef: "Chef – hanterar konton och scheman", schemalaggare: "Schemaläggare – lägger, jämför och godkänner scheman" };
   let h = `<section class="kort"><h1>Konton och roller</h1><p class="dampad" style="margin-top:6px">En <b>chef</b> skapar och tar bort konton. Alla som är inloggade kan lägga, jämföra, godkänna och aktivera scheman${s.far_godkanna === false ? " – men här är godkännandet begränsat till chefer" : ""}. Det sparas vem som godkände. Användarnamnet kan vara en id-kod i stället för ett namn.</p>
     ${s.anvandare ? `<p class="liten">Du är inloggad som <b>${esc(s.anvandare)}</b> (${s.roll === "chef" ? "chef" : "schemaläggare"}).</p>` : s.roll === "schemalaggare" ? `<p class="liten">Du är inloggad med det gemensamma lösenordet (schemaläggare).</p>` : ""}</section>`;
-  if (lista && lista.length) h += `<section class="kort"><h2>Konton</h2><div class="rull"><table><thead><tr><th>Användarnamn</th><th>Roll</th><th>Skapat</th><th></th></tr></thead><tbody>
-    ${lista.map(u => `<tr><td><b>${esc(u.namn)}</b></td><td>${u.roll === "chef" ? "Chef" : "Schemaläggare"}</td><td>${datum(u.skapad)}</td><td>${arChef && u.namn !== s.anvandare ? `<button class="liten fara" data-g="konto-bort" data-n="${esc(u.namn)}">Ta bort</button>` : ""}</td></tr>`).join("")}</tbody></table></div></section>`;
+  let enheter = [];
+  if (arChef && lista?.length) { try { enheter = await api("GET", "enheter"); } catch { enheter = []; } }
+  const enhetNamn = id => enheter.find(e => e.id === id)?.namn || `enhet ${id}`;
+  const enhetText = u => u.roll === "chef" ? "Alla (chef)" : u.enheter?.length ? u.enheter.map(enhetNamn).join(", ") : "Alla";
+  if (lista && lista.length) h += `<section class="kort"><h2>Konton</h2><div class="rull"><table><thead><tr><th>Användarnamn</th><th>Roll</th><th title="Enhetsavgränsning för Smart Repair">Enheter</th><th>Skapat</th><th></th></tr></thead><tbody>
+    ${lista.map(u => `<tr><td><b>${esc(u.namn)}</b></td><td>${u.roll === "chef" ? "Chef" : "Schemaläggare"}</td><td>${esc(enhetText(u))}${arChef && u.roll !== "chef" ? ` <button class="liten" data-g="konto-enheter" data-n="${esc(u.namn)}">Ändra</button>` : ""}</td><td>${datum(u.skapad)}</td><td>${arChef && u.namn !== s.anvandare ? `<button class="liten fara" data-g="konto-bort" data-n="${esc(u.namn)}">Ta bort</button>` : ""}</td></tr>
+      ${st.kontoEnheter === u.namn ? `<tr><td colspan="5"><form id="konto-enheter" class="konto-enheter"><fieldset><legend class="liten"><b>Enheter som ${esc(u.namn)} når i Smart Repair</b> – inget valt betyder alla enheter</legend>
+        <div class="chips">${enheter.map(e => `<label class="chip"><input type="checkbox" value="${e.id}" ${u.enheter?.includes(e.id) ? "checked" : ""}> ${esc(e.namn)}</label>`).join("")}</div></fieldset>
+        <div class="chips" style="margin-top:8px"><button class="primar liten" type="submit">Spara</button><button class="liten" type="button" data-g="konto-enheter-avbryt">Avbryt</button></div></form></td></tr>` : ""}`).join("")}</tbody></table></div>
+    <p class="dampad liten" style="margin-top:8px">Enheter: en chef kan begränsa ett schemaläggarkonto till vissa enheter. Kontot når då bara de enheternas omplaneringar, export och revisionslogg i Smart Repair. Ändringen sparas i revisionsloggen.</p></section>`;
   if (forsta || arChef) h += `<section class="kort"><h2>${forsta ? "Skapa det första kontot – det blir chef" : "Nytt konto"}</h2>
     <form id="konto-ny" class="falt" style="align-items:end">
       <div><label for="k-namn">Användarnamn</label><input id="k-namn" required minlength="2" maxlength="40" pattern="[A-Za-z0-9_.@\-]+" autocomplete="off"></div>
@@ -1358,6 +1370,14 @@ async function visaKonton() {
       if (forsta) { await api("POST", "logga-ut").catch(() => {}); return visaInloggning(); }
       visaKonton();
     } catch (err) { meddela(err.message); }
+  };
+  const ke = $("#konto-enheter");
+  if (ke) ke.onsubmit = async e => {
+    e.preventDefault();
+    const valda = [...ke.querySelectorAll("input:checked")].map(x => +x.value);
+    try { await api("PUT", `anvandare/${encodeURIComponent(st.kontoEnheter)}/enheter`, { enheter: valda });
+      meddela(valda.length ? `Kontot når nu ${valda.length} ${valda.length === 1 ? "enhet" : "enheter"}.` : "Kontot når alla enheter."); st.kontoEnheter = null; visaKonton(); }
+    catch (err) { meddela(err.message); }
   };
   const byt = $("#konto-byt");
   if (byt) byt.onsubmit = async e => {
