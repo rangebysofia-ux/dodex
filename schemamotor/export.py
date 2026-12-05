@@ -370,3 +370,152 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------- Smart Repair
+
+def smart_repair_excel(omplanering, vald):
+    """Excel för en omplanering: före och efter med ändrade pass markerade, ändringar, vakanser och konsekvenser.
+
+    omplanering: en rad från db.omplanering med utfall. vald: {"profil"} eller {"punkt"}.
+    Bara id-koder. Förslaget är underlag för beslut, inte en lönefil.
+    """
+    from datetime import date, timedelta
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    from schemamotor.omplanering import DELNAMN, ORSAKER, valt_alternativ
+
+    utfall = omplanering["utfall"]
+    u = utfall["underlag"]
+    meta = u["meta"]
+    r = valt_alternativ(utfall, vald) or {}
+    efter = r.get("forslag") or {}
+    fore = utfall["fore"]["plan"]
+    namn = f"profil {vald.get('profil')}" if vald.get("profil") else f"avvägning punkt {vald.get('punkt', 0) + 1}"
+    wb = Workbook()
+    fet = Font(bold=True)
+    andrad = PatternFill("solid", fgColor="FBE3A6")
+    vakant = PatternFill("solid", fgColor="F6D3CB")
+    franv = PatternFill("solid", fgColor="E6E6E4")
+    rubrik = PatternFill("solid", fgColor="D9E6DF")
+
+    ws = wb.active
+    ws.title = "Sammanfattning"
+    k = r.get("konsekvenser") or {}
+    rader = [("Omplanering", omplanering["namn"]), ("Period", f"{omplanering['fran']} – {omplanering['till']}"),
+             ("Alternativ", namn), ("Status", r.get("status")),
+             ("Optimalitet", "Matematiskt bevisad optimal" if r.get("optimalitet") == "bevisad" or r.get("bevisad")
+              else "Genomförbar (inget optimalitetsbevis inom tidsgränsen)"),
+             ("Beslut", {"godkand": "Godkänd", "forkastad": "Förkastad"}.get(omplanering.get("beslut"), "Inte beslutad – kräver godkännande")),
+             ("", ""), ("Behov", "")]
+    for nyckel, text in (("vakanser_fore", "Vakanser efter störningar"), ("vakanser", "Vakanser efter omplanering"),
+                         ("tackningsgrad", "Täckningsgrad %"), ("kompetensbrist", "Saknad kompetens (pass)")):
+        rader.append((text, (k.get("behov") or {}).get(nyckel)))
+    rader.append(("Arbetsmiljö", ""))
+    for nyckel, text in (("andrade_pass", "Ändrade pass"), ("berorda_personer", "Berörda medarbetare"),
+                         ("mertid_personer", "Medarbetare med mertid/övertid"), ("max_mertid_h", "Mest mertid för en person (h)"),
+                         ("kortaste_vila_h", "Kortaste vila för berörda (h)"), ("extra_helgpass", "Extra helgpass")):
+        rader.append((text, (k.get("arbetsmiljo") or {}).get(nyckel)))
+    rader.append(("Ekonomi (uppskattning)", ""))
+    for nyckel, text in (("mertid_h", "Mertid/övertid (h)"), ("vikarie_h", "Vikarietimmar"), ("merkostnad_kr", "Merkostnad (kr)")):
+        rader.append((text, (k.get("ekonomi") or {}).get(nyckel)))
+    rader.append(("Kvalitet", ""))
+    for nyckel, text in (("ordinarie_andel", "Pass med ordinarie personal %"), ("vikariepass", "Vikariepass")):
+        rader.append((text, (k.get("kvalitet") or {}).get(nyckel)))
+    rader += [("", ""), ("Obs", "Hårda regler (dygnsvila, veckovila, arbetstidsgränser, frånvaro, låsta pass) är villkor och viktas aldrig bort."),
+              ("", "Kostnaden är en uppskattning utan OB och ersätter inte lönesystemet. Grundschemat ändras inte.")]
+    for rad in rader:
+        ws.append(list(rad))
+        if rad[1] == "" and rad[0]:
+            ws.cell(ws.max_row, 1).font = fet
+    ws.column_dimensions["A"].width = 38
+    ws.column_dimensions["B"].width = 60
+
+    dagar = []
+    d = date.fromisoformat(omplanering["fran"])
+    while d <= date.fromisoformat(omplanering["till"]):
+        dagar.append(d.isoformat())
+        d += timedelta(days=1)
+    personer = [p["id"] for p in u["personal"]] + [v["id"] for v in u.get("vikarier") or []]
+
+    def blad(titel, plan, markera):
+        w = wb.create_sheet(titel)
+        w.append(["Medarbetare"] + [f"{DAGNAMN_KORT[date.fromisoformat(x).weekday()]} {x[5:]}" for x in dagar])
+        for c in w[1]:
+            c.font = fet
+            c.fill = rubrik
+        for pid in personer:
+            rad = [pid]
+            celler = []
+            for ds in dagar:
+                pass_ = [sid for sid, p in plan.items() if p == pid and meta[sid]["datum"] == ds]
+                franvarande = [sid for sid, m in meta.items() if m["datum"] == ds and m["grund"] == pid and m["franvaro"]]
+                text = ", ".join(f"{meta[s]['start'][11:16]}–{meta[s]['slut'][11:16]}" for s in pass_)
+                if franvarande and not pass_:
+                    text = ORSAKER.get(meta[franvarande[0]]["franvaro"], "Frånvaro")
+                rad.append(text)
+                celler.append((pass_, franvarande))
+            w.append(rad)
+            for i, (pass_, franvarande) in enumerate(celler):
+                c = w.cell(w.max_row, i + 2)
+                if markera and any(plan[s] != fore[s] for s in pass_):
+                    c.fill = andrad
+                elif franvarande and not pass_:
+                    c.fill = franv
+        vakrad = ["Vakanta"]
+        for ds in dagar:
+            v = [s for s, m in meta.items() if m["datum"] == ds and plan.get(s) is None and m["i_period"] and not m["valfri"]]
+            vakrad.append(", ".join(f"{DELNAMN.get(meta[s]['dygnsdel'], '')} {meta[s]['start'][11:16]}–{meta[s]['slut'][11:16]}" for s in v))
+        w.append(vakrad)
+        for i in range(len(dagar)):
+            if vakrad[i + 1]:
+                w.cell(w.max_row, i + 2).fill = vakant
+        w.column_dimensions["A"].width = 14
+        for i in range(len(dagar)):
+            w.column_dimensions[get_column_letter(i + 2)].width = 15
+        for row in w.iter_rows(min_row=2):
+            for c in row:
+                c.alignment = Alignment(wrap_text=True, vertical="top")
+        w.freeze_panes = "B2"
+
+    blad("Före", fore, False)
+    blad("Efter", efter, True)
+
+    w = wb.create_sheet("Ändringar")
+    w.append(["Datum", "Dygnsdel", "Start", "Slut", "Före", "Efter", "Orsak"])
+    for c in w[1]:
+        c.font = fet
+    for sid in sorted((s for s in efter if efter[s] != fore[s] and meta[s]["i_period"]), key=lambda s: meta[s]["start"]):
+        m = meta[sid]
+        orsak = ORSAKER.get(m["franvaro"], "") if m["franvaro"] else ("Ändrat behov" if m["ursprung"] == "behovsokning" else
+                                                                       "Vakans" if fore[sid] is None else "Omfördelning")
+        w.append([m["datum"], DELNAMN.get(m["dygnsdel"], m["dygnsdel"]), m["start"][11:16], m["slut"][11:16],
+                  fore[sid] or "vakant", efter[sid] or "vakant", orsak])
+
+    w = wb.create_sheet("Vakanser")
+    w.append(["Datum", "Dygnsdel", "Start", "Slut", "Hinder (per kandidat)"])
+    for c in w[1]:
+        c.font = fet
+    for sid in sorted((s for s in r.get("vakanser") or [] if meta[s]["i_period"]), key=lambda s: meta[s]["start"]):
+        m = meta[sid]
+        hinder = "; ".join(f"{h['person']}: {', '.join(x['text'] for x in h['regler'])}" for h in (r.get("blockerande") or {}).get(sid, []))
+        w.append([m["datum"], DELNAMN.get(m["dygnsdel"], m["dygnsdel"]), m["start"][11:16], m["slut"][11:16], hinder])
+    w.column_dimensions["E"].width = 120
+
+    w = wb.create_sheet("Kapacitet")
+    w.append(["Datum", "Veckodag", "Dygnsdel", "Behov", "Före", "Efter", "Skillnad efter"])
+    for c in w[1]:
+        c.font = fet
+    fk = {(x["datum"], x["dygnsdel"]): x for x in utfall["fore"]["kapacitet"]}
+    for x in r.get("kapacitet") or []:
+        w.append([x["datum"], x["veckodag"], DELNAMN.get(x["dygnsdel"], x["dygnsdel"]), x["behov"],
+                  fk.get((x["datum"], x["dygnsdel"]), {}).get("bemannade"), x["bemannade"], x["diff"]])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+DAGNAMN_KORT = ["mån", "tis", "ons", "tor", "fre", "lör", "sön"]

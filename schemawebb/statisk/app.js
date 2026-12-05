@@ -51,6 +51,7 @@ const IKON = {
   stopp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h0"/></svg>',
   ladda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   spela: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  reparera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m9 15 2 2 4-4.5"/></svg>',
 };
 
 let st = { enhet: null, indata: null, andrad: false, flik: "personal", kontroll: null, korningar: [], valdaKorningar: new Set(),
@@ -107,7 +108,7 @@ function sokvag(delar) {
 let kravsInloggning = false;
 function ritaMeny() {
   const e = st.enhet, k = st.korning && st.enhet && st.korning.enhet_id === st.enhet.id ? st.korning.id : "";
-  const KORT = { Schemaplanering: "Schema", Bemanningsbehov: "Behov", Bemanningsbalans: "Balans", "Analys och nyckeltal": "Nyckeltal", Regelkontroll: "Regler", Inställningar: "Inställn." };
+  const KORT = { "Smart Repair": "Repair", Schemaplanering: "Schema", Bemanningsbehov: "Behov", Bemanningsbalans: "Balans", "Analys och nyckeltal": "Nyckeltal", Regelkontroll: "Regler", Inställningar: "Inställn." };
   const lank = (vyer, ikon, text, href, av) => `<a class="post" href="${href}" aria-label="${text}"${vyer.includes(st.vy) ? ' aria-current="page"' : ""}${av ? ' aria-disabled="true" tabindex="-1"' : ""}>${IKON[ikon]}<span class="lang">${text}</span><span class="kortnamn">${KORT[text] || text}</span></a>`;
   const bas = e ? `#/e/${e.id}` : "#/", kk = k ? "/" + k : "";
   const lista = st.enhetLista || [];
@@ -115,6 +116,7 @@ function ritaMeny() {
     <div class="enhetsval"><label for="enhetsval">Enhet</label><select id="enhetsval"><option value="">Alla enheter …</option>${lista.map(x => `<option value="${x.id}"${e && x.id === e.id ? " selected" : ""}>${esc(x.namn)}</option>`).join("")}</select></div>
     ${lank(["schema"], "schema", "Schemaplanering", `${bas}/schema${kk}`, !e)}
     ${lank(["kalender"], "kalender", "Kalender", `${bas}/kalender`, !e)}
+    ${lank(["smartrepair"], "reparera", "Smart Repair", `${bas}/smart-repair`, !e)}
     ${lank(["oversikt", "hem"], "oversikt", "Översikt", e ? `${bas}/oversikt` : "#/")}
     ${lank(["behov"], "behov", "Bemanningsbehov", `${bas}/behov`, !e)}
     ${lank(["bemanningsbalans"], "kostnad", "Bemanningsbalans", `${bas}/bemanningsbalans`, !e)}
@@ -1384,6 +1386,7 @@ async function route() {
       else if (vyn === "analys") await visaAnalys(id);
       else if (vyn === "oversikt") await visaOversikt(id);
       else if (vyn === "kalender") await visaKalender(id);
+      else if (vyn === "smart-repair") await visaSmartRepair(id, kid);
       else if (vyn === "behov") await visaBehov(id);
       else if (vyn === "bemanningsbalans") await visaBemanningsbalans(id);
       else if (vyn === "medarbetare") await visaMedarbetare(id, kid, q);

@@ -99,7 +99,7 @@ def test_research_archive_is_local():
     root = Path(__file__).parent / "fall"
     with (root / "mpp_reference" / "index.csv").open(encoding="utf-8", newline="") as f:
         assert sum(1 for _ in csv.DictReader(f)) == 6912
-    archive = json.loads((root / "mpp_research_samples.json").read_text(encoding="utf-8"))
+    archive = json.loads((root / "mpp_reference" / "research_samples.json").read_text(encoding="utf-8"))
     assert archive["license"] == "CC BY 4.0"
     assert len(archive["cases"]) == 5
     assert all(c["data"]["ops"] for c in archive["cases"])

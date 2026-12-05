@@ -54,6 +54,46 @@ create table if not exists aktiveringar (
     godkand_tid real not null
 );
 create index if not exists aktiveringar_enhet on aktiveringar(enhet_id);
+-- Smart Repair: datumlagda omplaneringar. Separat från grundschemat (korningar/aktiveringar), som aldrig ändras.
+create table if not exists omplaneringar (
+    id integer primary key autoincrement,
+    enhet_id integer not null references enheter(id) on delete cascade,
+    namn text not null,
+    fran text not null,
+    till text not null,
+    handelser text not null,
+    installningar text not null,
+    status text not null,
+    steg text,
+    utfall text,
+    fel text,
+    beslut text check (beslut in ('godkand', 'forkastad')),
+    vald text,
+    beslutad_av text,
+    beslutad_tid real,
+    kommentar text,
+    skapad_av text,
+    skapad real not null
+);
+create index if not exists omplaneringar_enhet on omplaneringar(enhet_id);
+-- revisionslogg: bara tillägg, ingen funktion tar bort eller ändrar rader
+create table if not exists revisionslogg (
+    id integer primary key autoincrement,
+    tid real not null,
+    anvandare text,
+    roll text,
+    enhet_id integer,
+    handelse text not null,
+    objekt text,
+    detaljer text
+);
+create index if not exists revisionslogg_enhet on revisionslogg(enhet_id);
+-- enhetsavgränsning: har ett konto rader här når det bara de enheterna i Smart Repair (chefer når alla)
+create table if not exists anvandare_enheter (
+    namn text not null collate nocase,
+    enhet_id integer not null,
+    primary key (namn, enhet_id)
+);
 -- inställningar för hela tjänsten, till exempel organisationsstrukturen (JSON)
 create table if not exists installningar (
     nyckel text primary key,
@@ -258,6 +298,7 @@ def byt_losenord(namn, losenord_hash):
 
 
 def ta_bort_anvandare(namn):
+    kor("delete from anvandare_enheter where namn = ?", namn)
     return kor("delete from anvandare where namn = ?", namn).rowcount
 
 
@@ -283,3 +324,84 @@ def aktivering_for(korning_id):
         r = _db().execute("select * from aktiveringar where korning_id = ?", (korning_id,)).fetchone()
     return dict(r) if r else None
 
+
+
+# ---------------------------------------------------------------- Smart Repair (faktisk planering)
+
+OMPL_JSON = ("handelser", "installningar", "utfall", "vald")
+
+
+def _ompl(r):
+    if r is None:
+        return None
+    d = dict(r)
+    for k in OMPL_JSON:
+        if d.get(k) is not None:
+            d[k] = json.loads(d[k])
+    return d
+
+
+def skapa_omplanering(enhet_id, namn, fran, till, handelser, installningar, skapad_av):
+    return kor("insert into omplaneringar (enhet_id, namn, fran, till, handelser, installningar, status, steg, skapad_av, skapad) "
+               "values (?, ?, ?, ?, ?, ?, 'i kö', 'Väntar på tur', ?, ?)", enhet_id, namn, fran, till,
+               json.dumps(handelser, ensure_ascii=False), json.dumps(installningar, ensure_ascii=False), skapad_av,
+               time.time()).lastrowid
+
+
+def uppdatera_omplanering(oid, **falt):
+    if not falt:
+        return
+    satt = ", ".join(f"{k} = ?" for k in falt)
+    varden = [json.dumps(v, ensure_ascii=False) if k in OMPL_JSON and v is not None else v for k, v in falt.items()]
+    kor(f"update omplaneringar set {satt} where id = ?", *varden, oid)
+
+
+def omplanering(oid):
+    with _las:
+        return _ompl(_db().execute("select * from omplaneringar where id = ?", (oid,)).fetchone())
+
+
+def omplaneringar(enhet_id):
+    with _las:
+        rader = _db().execute(
+            "select id, enhet_id, namn, fran, till, status, steg, fel, beslut, vald, beslutad_av, beslutad_tid, skapad_av, skapad "
+            "from omplaneringar where enhet_id = ? order by id desc", (enhet_id,)).fetchall()
+    return [_ompl(r) for r in rader]
+
+
+def godkanda_omplaneringar(enhet_id, fran, till):
+    """Godkända omplaneringar som överlappar [fran, till], äldst beslut först (faktisk planering)."""
+    with _las:
+        rader = _db().execute(
+            "select * from omplaneringar where enhet_id = ? and beslut = 'godkand' and fran <= ? and till >= ? "
+            "order by beslutad_tid, id", (enhet_id, till, fran)).fetchall()
+    return [_ompl(r) for r in rader]
+
+
+def logga(handelse, anvandare=None, roll=None, enhet_id=None, objekt=None, detaljer=None):
+    kor("insert into revisionslogg (tid, anvandare, roll, enhet_id, handelse, objekt, detaljer) values (?, ?, ?, ?, ?, ?, ?)",
+        time.time(), anvandare, roll, enhet_id, handelse, objekt,
+        json.dumps(detaljer, ensure_ascii=False) if detaljer is not None else None)
+
+
+def revisionslogg(enhet_id, antal=200):
+    with _las:
+        rader = _db().execute("select * from revisionslogg where enhet_id = ? order by id desc limit ?", (enhet_id, antal)).fetchall()
+    ut = []
+    for r in rader:
+        d = dict(r)
+        d["detaljer"] = json.loads(d["detaljer"]) if d["detaljer"] else None
+        ut.append(d)
+    return ut
+
+
+def anvandarens_enheter(namn):
+    with _las:
+        return [r[0] for r in _db().execute("select enhet_id from anvandare_enheter where namn = ?", (namn,)).fetchall()]
+
+
+def satt_anvandarens_enheter(namn, enheter):
+    with _las:
+        _db().execute("delete from anvandare_enheter where namn = ?", (namn,))
+        _db().executemany("insert into anvandare_enheter (namn, enhet_id) values (?, ?)", [(namn, int(e)) for e in set(enheter)])
+        _db().commit()
