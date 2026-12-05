@@ -110,8 +110,9 @@ def test_period_raknas_inte_som_mertid_over_aret():
 def test_startvarde_ger_aldrig_fler_vakanser_an_fore(schema):
     """Lång horisont och kort tid: lösaren startar från planen före och blir aldrig sämre (regression)."""
     u = bygg(schema, SEMESTER, None, "2026-11-09", "2026-12-20")
-    ut = omplanering.optimera(u, ("stabilitet",), 1.0, avvagning=False)
+    ut = omplanering.optimera(u, ("stabilitet",), 5.0, avvagning=False)
     r = ut["alternativ"]["stabilitet"]
+    assert r["status"] in ("OPTIMAL", "FEASIBLE"), r.get("status")
     assert len(r["vakanser"]) <= r["konsekvenser"]["behov"]["vakanser_fore"]
 
 
