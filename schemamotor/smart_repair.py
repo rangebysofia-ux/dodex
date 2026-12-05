@@ -124,6 +124,61 @@ def kontrollera(data, assignment):
     return errors
 
 
+def snabbforslag(data, max_forsok=300):
+    """Egen IFS-inspirerad insättningsheuristik; enbart startvärden."""
+    _integer(max_forsok, "max_forsok", 1)
+    workers, shifts = _prepare(data)
+    state = {sid: s[3] if s[4] else None for sid,s in shifts.items()}
+    if kontrollera(data, state):
+        return None
+    attempts = 0
+
+    def valid(trial):
+        nonlocal attempts
+        if attempts >= max_forsok:
+            return False
+        attempts += 1
+        return not kontrollera(data, trial)
+
+    def options(sid):
+        s = shifts[sid]
+        return sorted((pid for pid in s[5] if _allowed(workers[pid], s)),
+                      key=lambda pid: (pid != s[3], s[5][pid], pid))
+
+    for sid,s in shifts.items():
+        if s[4] or s[3] not in options(sid):
+            continue
+        trial = {**state, sid:s[3]}
+        if valid(trial):
+            state = trial
+    for sid in sorted(shifts, key=lambda s: (len(options(s)), s)):
+        if state[sid] is not None or shifts[sid][4]:
+            continue
+        for pid in options(sid):
+            trial = {**state, sid:pid}
+            if valid(trial):
+                state = trial
+                break
+            for other, assigned in state.items():
+                if assigned != pid or shifts[other][4]:
+                    continue
+                displaced = {**trial, other:None}
+                if not valid(displaced):
+                    continue
+                for replacement in options(other):
+                    if replacement == pid:
+                        continue
+                    candidate = {**displaced, other:replacement}
+                    if valid(candidate):
+                        state = candidate
+                        break
+                if state[sid] is not None:
+                    break
+            if state[sid] is not None:
+                break
+    return state
+
+
 def reparera(data, profil="stabilitet", tid_per_steg=3.0):
     """Lexikografisk CP-SAT. Vakans först; aldrig kringgå hårda begränsningar.
 
@@ -183,6 +238,12 @@ def reparera(data, profil="stabilitet", tid_per_steg=3.0):
             model.AddBoolOr(gaps)
     objectives = {"vakanser": sum(vacancy.values()), "andringar": sum(changes),
                   "kostnad": sum(costs), "kontinuitet": sum(continuity)}
+    hint = snabbforslag(data)
+    if hint is not None:
+        for (sid, pid), v in x.items():
+            model.AddHint(v, int(hint[sid] == pid))
+        for sid, v in vacancy.items():
+            model.AddHint(v, int(hint[sid] is None))
     stages, result = [], None
     for goal in ("vakanser",)+PROFILER[profil]:
         expr = objectives[goal]
