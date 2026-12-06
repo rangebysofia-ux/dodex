@@ -1,0 +1,5 @@
+# AI Control Center (experimentell)
+Chef öppnar /ai-control efter inloggning. API /api/ai-control kräver chefsroll.
+DODEX_AI_DAILY_REQUESTS är global daglig anropskvot (standard 100, 0 stänger av AI-anrop). UTC-dygn. Atomisk SQLite-reservation före leverantörsanrop, även misslyckade anrop räknas. Avbrutna processer lämnar väntande poster som räknas samma dygn. Databas i SCHEMA_DATA/ai-control.sqlite3; kvoten delas endast av processer med samma databas. Ingen automatisk gallring ännu.
+Endast leverantör, konfigurerad modell, dag, status, tokenantal och svarstid sparas. Inga frågor, scheman, nycklar eller person-ID. Anthropic-cachetoken och faktisk fallbackmodell ingår inte. Kvoten är inte ett monetärt kostnadstak; priser, fakturering och kostnadsreservationer återstår. Ingen extern driftstatus hämtas. Lättversionen oförändrad.
+Testa med syntetiska data: pytest -q tests/test_ai_control.py tests/test_ai_core.py, sedan hela pytest -q. Kontrollera chefsbehörighet, kvotfel och webbvyn manuellt före merge.

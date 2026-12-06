@@ -1,0 +1,15 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dodex AI Control Center</title>
+<style>body{font:16px system-ui;background:#f4f7f7;color:#173b3b;margin:0}main{max-width:900px;margin:auto;padding:24px}section{background:white;border:1px solid #dce5e5;border-radius:14px;padding:20px;margin:16px 0}h1{font-size:28px}progress{width:100%;accent-color:#147d78}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #ddd}button{padding:10px 18px;border:0;border-radius:8px;background:#147d78;color:white} .scroll{overflow:auto}</style>
+<main><a href="/">← Dodex</a><h1>AI Control Center</h1><p>Drift och användning · endast chef</p><button id="refresh">Uppdatera</button><p id="status" role="status"></p><section><h2>Daglig anropskvot</h2><strong id="quota">–</strong><progress id="bar" max="1" value="0"></progress><p>Gemensam kvot för alla användare. Återställs vid midnatt UTC. Inte ett kostnadstak i kronor.</p></section><section><h2>Modeller och användning</h2><div class="scroll"><table><thead><tr><th>Leverantör / modell</th><th>Anrop</th><th>OK / fel / väntar</th><th>In / ut tokens</th><th>Mätta anrop</th><th>Snitt ms</th></tr></thead><tbody id="rows"></tbody></table></div><p>Tokenvärden kan saknas. Cachetoken och leverantörens faktiska fakturering ingår inte.</p></section></main>
+<script>
+async function load(){
+const status=document.getElementById('status');
+try{const r=await fetch('/api/ai-control',{cache:'no-store'});if(!r.ok)throw Error('Åtkomst eller driftfel');
+const d=await r.json();status.textContent=d.day+' UTC · '+d.provider+' · '+(d.configured?'Konfigurerad':'Inte konfigurerad');
+document.getElementById('quota').textContent=d.used+' / '+d.limit;
+const bar=document.getElementById('bar');bar.max=Math.max(1,d.limit);bar.value=d.used;
+const rows=document.getElementById('rows');rows.replaceChildren();
+for(const g of d.groups){const tr=document.createElement('tr');for(const v of [g.provider+' / '+g.model,g.requests,[g.successes,g.errors,g.pending].join(' / '),(g.input_tokens??'–')+' / '+(g.output_tokens??'–'),g.measured,g.avg_ms==null?'–':Math.round(g.avg_ms)]){const td=document.createElement('td');td.textContent=v;tr.append(td)}rows.append(tr)}
+}catch(e){status.textContent='Kunde inte hämta AI-statistik. Kontrollera inloggningen.';document.getElementById('rows').replaceChildren();document.getElementById('quota').textContent='–';document.getElementById('bar').value=0}}
+document.getElementById('refresh').addEventListener('click',load);load();
+</script></html>
