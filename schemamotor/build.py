@@ -429,7 +429,7 @@ def forbered(indata):
     # kompetenskrav (docs/kompetens.md): minst så många med kompetensen i tjänst per dag och dygnsdel
     knamn = {k["id"]: k.get("namn") or k["id"] for k in indata.get("kompetenser") or []}
     kompetenskrav = [{"id": k.get("id") or f"K{i + 1}", "kompetens": k["kompetens"], "namn": knamn.get(k["kompetens"], k["kompetens"]),
-                      "behov": expandera_dagvarden(k.get("behov"), dict)}
+                      "behov": expandera_dagvarden(k.get("behov"), dict), **({"team": k["team"]} if k.get("team") else {})}
                      for i, k in enumerate(indata.get("kompetenskrav") or [])]
 
     # jourpass (Bilaga J, AB 25 § 13 mom. 5; docs/regelverk.md): ett pass över dygnet, till exempel 15:00–08:00 med jour
@@ -850,17 +850,26 @@ def bygg_modell(prob, antaganden=False, cykliskt=None, utan_tid=False):
     mal["extra_helg"] = sum(alla_extra) if alla_extra else 0
     # kompetens (mjukt, direkt efter vakanserna): minst så många med kompetensen bland dem som arbetar dygnsdelen.
     # Inga extra pass för kompetensens skull: det som fattas syns som kompetensvakanser (användarens beslut 2026-11-09).
+    # Krav per team (beslut 43): vilka som arbetar i vilket team bestäms efteråt (fordela_team), så modellen kräver att
+    # så många med kompetensen arbetar dygnsdelen som teamens krav tillsammans (och minst ett krav för hela enheten).
+    # Teamfördelningen byter sedan personer mellan teamen så att kompetensen hamnar där den krävs.
     komp_brist = []
+    summerat = {}
     for k in prob.get("kompetenskrav") or []:
         for d in range(N):
             for del_, antal in k["behov"][d % 7].items():
                 if not antal:
                     continue
-                har = [x[pi, d, s] for pi, p in enumerate(prob["personer"]) if k["kompetens"] in p.get("kompetenser", ())
-                       for s in p["tillatna"] if M[s]["dygnsdel"] == del_ and (pi, d, s) in x]
-                b = m.new_int_var(0, antal, f"komp_{k['id']}_{d}_{del_}")
-                m.add(sum(har) + b >= antal)
-                komp_brist.append(b)
+                nyckel = (k["kompetens"], d, del_)
+                hela, teamen = summerat.get(nyckel, (0, 0))
+                summerat[nyckel] = (max(hela, antal), teamen) if not k.get("team") else (hela, teamen + antal)
+    for (komp_id, d, del_), (hela, teamen) in summerat.items():
+        antal = max(hela, teamen)
+        har = [x[pi, d, s] for pi, p in enumerate(prob["personer"]) if komp_id in p.get("kompetenser", ())
+               for s in p["tillatna"] if M[s]["dygnsdel"] == del_ and (pi, d, s) in x]
+        b = m.new_int_var(0, antal, f"komp_{komp_id}_{d}_{del_}")
+        m.add(sum(har) + b >= antal)
+        komp_brist.append(b)
     mal["kompetens"] = sum(komp_brist) if komp_brist else 0
     # aktiviteter: saknade deltagare väger alltid tyngre än ojämn fördelning mellan personerna
     vikt = 1 + len(akt_jamn) * N
@@ -1130,11 +1139,14 @@ def slutresultat(prob, var, mal, xvarden, steg):
     return tolka(prob, solver, v2, steg, kpi)
 
 
-def fordela_team(schema, team, hem, N):
+def fordela_team(schema, team, hem, N, krav=None, komp=None):
     """Vilket team varje pass arbetar i. Var och en arbetar i sitt hemteam; där ett team har färre än sitt behov
     lånas personal in, först de utan hemteam, sedan från team som har fler än sitt behov – först den som har ett
     extra helgpass (grundhelgen arbetar man hemma, docs/team.md), sedan den som har lånats ut minst. Sätter "team"
-    på passen och returnerar täckningen per dag, dygnsdel och team."""
+    på passen och returnerar täckningen per dag, dygnsdel och team.
+    Kompetenskrav per team (krav med "team", komp = {person: kompetenser}; beslut 43): saknar ett team en kompetens
+    byts en person med kompetensen från ett annat team mot en utan, om det minskar det som saknas i alla teamkrav.
+    Antalet i varje team ändras inte."""
     tids = [t["id"] for t in team]
     lan = {pid: 0 for pid in schema}
     rader = []
@@ -1162,6 +1174,8 @@ def fordela_team(schema, team, hem, N):
                     if givare is None:
                         break
                     plats[t].append(givare); lan[givare] += 1; inlanade[t] += 1
+            if krav:
+                kompetensbyten(plats, [k for k in krav if k.get("team") in plats], komp or {}, d, del_, hem, lan)
             for t in tids:
                 for pid in plats[t]:
                     schema[pid][d]["team"] = t
@@ -1175,6 +1189,49 @@ def fordela_team(schema, team, hem, N):
     return rader
 
 
+def kompetensbyten(plats, krav, komp, d, del_, hem, lan):
+    """Byt personer mellan team så att teamens kompetenskrav täcks (beslut 43). Ett byte görs bara om det som saknas i
+    alla teamkrav tillsammans minskar; bland sådana byten väljs det som ger minst lån."""
+    aktuella = [(k["team"], k["kompetens"], k["behov"][d % 7].get(del_, 0) or 0) for k in krav]
+    aktuella = [x for x in aktuella if x[2]]
+    if not aktuella:
+        return
+
+    def saknas():
+        return sum(max(0, antal - sum(1 for p in plats[t] if kid in komp.get(p, ()))) for t, kid, antal in aktuella)
+
+    for _ in range(4 * len(aktuella) + 4):
+        fore = saknas()
+        if not fore:
+            return
+        basta = None
+        for t, kid, antal in aktuella:
+            if sum(1 for p in plats[t] if kid in komp.get(p, ())) >= antal:
+                continue
+            for u in plats:
+                if u == t:
+                    continue
+                for q in plats[u]:
+                    if kid not in komp.get(q, ()):
+                        continue
+                    for r in plats[t]:
+                        if kid in komp.get(r, ()):
+                            continue
+                        plats[u].remove(q); plats[t].remove(r); plats[t].append(q); plats[u].append(r)
+                        efter = saknas()
+                        plats[t].remove(q); plats[u].remove(r); plats[u].append(q); plats[t].append(r)
+                        if efter < fore:
+                            lanen = (hem.get(q) != t) + (hem.get(r) != u) - (hem.get(q) != u) - (hem.get(r) != t)
+                            nyckel = (efter, lanen, lan.get(q, 0) + lan.get(r, 0))
+                            if basta is None or nyckel < basta[0]:
+                                basta = (nyckel, t, u, q, r)
+        if basta is None:
+            return
+        _, t, u, q, r = basta
+        plats[u].remove(q); plats[t].remove(r); plats[t].append(q); plats[u].append(r)
+        lan[q] = lan.get(q, 0) + (hem.get(q) != t); lan[r] = lan.get(r, 0) + (hem.get(r) != u)
+
+
 def kompetens_tackning(schema, krav, komp, N):
     """Hur många med kompetensen som arbetar varje dag och dygnsdel där det finns ett krav, och hur många som
     saknas. krav = prob["kompetenskrav"] (behov per veckodag), komp = {person: set(kompetenser)}."""
@@ -1185,8 +1242,9 @@ def kompetens_tackning(schema, krav, komp, N):
                 if not antal:
                     continue
                 med = [pid for pid, rad in schema.items() if d < len(rad) and rad[d] and rad[d]["dygnsdel"] == del_
-                       and k["kompetens"] in komp.get(pid, ())]
-                rader.append({"krav": k["id"], "kompetens": k["kompetens"], "namn": k["namn"], "dag": d, "vecka": d // 7 + 1,
+                       and k["kompetens"] in komp.get(pid, ()) and (not k.get("team") or rad[d].get("team") == k["team"])]
+                rader.append({"krav": k["id"], "kompetens": k["kompetens"], "namn": k["namn"], **({"team": k["team"]} if k.get("team") else {}),
+                              "dag": d, "vecka": d // 7 + 1,
                               "veckodag": DAGNAMN[d % 7], "dygnsdel": del_, "behov": antal, "i_tjanst": len(med),
                               "med": med, "saknas": max(0, antal - len(med))})
     return rader
@@ -1269,7 +1327,8 @@ def tolka(prob, solver, var, steg, kpi_mal):
     kpi["aktivitet_saknas"] = sum(t["saknas"] for t in tillfallen)
     team_tackning = []
     if prob.get("team"):
-        team_tackning = fordela_team(schema, prob["team"], {p["id"]: p.get("team") for p in prob["personer"]}, N)
+        team_tackning = fordela_team(schema, prob["team"], {p["id"]: p.get("team") for p in prob["personer"]}, N,
+                                     prob.get("kompetenskrav"), {p["id"]: p.get("kompetenser", set()) for p in prob["personer"]})
         kpi["team_lan"] = sum(x["inlanade"] for x in team_tackning)
         kpi["team_saknas"] = sum(x["saknas"] for x in team_tackning)
     komp_tackning = []
@@ -1298,7 +1357,8 @@ def tolka(prob, solver, var, steg, kpi_mal):
             **({"jourvakanser": jourvak} if J else {}),
             "schema": schema, **({"team": [{"id": t["id"], "namn": t["namn"]} for t in prob["team"]], "team_tackning": team_tackning}
                                  if prob.get("team") else {}),
-            **({"kompetenskrav": [{"id": k["id"], "kompetens": k["kompetens"], "namn": k["namn"]} for k in prob["kompetenskrav"]],
+            **({"kompetenskrav": [{"id": k["id"], "kompetens": k["kompetens"], "namn": k["namn"], **({"team": k["team"]} if k.get("team") else {})}
+                                  for k in prob["kompetenskrav"]],
                 "kompetens_tackning": komp_tackning} if prob.get("kompetenskrav") else {})}
 
 

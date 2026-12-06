@@ -98,6 +98,7 @@ function taBortKrav(ind, org, n) { (ind.kompetenskrav || []).splice(n, 1); synka
 function andraKrav(ind, org, n, falt, varde) {
   const k = (ind.kompetenskrav || [])[n]; if (!k) return;
   if (falt === "kompetens") k.kompetens = varde;
+  else if (falt === "team") { if (varde) k.team = varde; else delete k.team; }  // krav per team (beslut 43)
   else {
     const [dag, del] = falt.split(".");
     const per = perDag(k.behov);
@@ -145,7 +146,8 @@ function balans(ind, org) {
     const fler = Math.max(bristPass ? Math.ceil(bristPass / PASS_PER_VECKA) : 0, Math.max(0, helgBehovsPersoner - kan.length));
     // knappt: de med kompetensen arbetar också pass där den inte krävs, så under 1,5 gånger kravet blir det ofta luckor
     const knappt = !fler && passVecka < kravVecka * 1.5;
-    return { krav: k.id, kompetens: k.kompetens, namn: namnFor(l, k.kompetens), delar, kravVecka, med: med.map(p => p.id), kan: kan.map(p => p.id),
+    const tn = k.team ? ` i ${((ind.team || []).find(t => t.id === k.team) || {}).namn || k.team}` : "";
+    return { krav: k.id, kompetens: k.kompetens, namn: namnFor(l, k.kompetens) + tn, delar, kravVecka, med: med.map(p => p.id), kan: kan.map(p => p.id),
       passVecka: Math.round(passVecka * 10) / 10, helgKrav, helgBehovsPersoner, bristPass: Math.round(bristPass * 10) / 10, fler, knappt };
   });
 }
@@ -167,19 +169,21 @@ function balansKort(ind, org) {
 function flik(ind, org, { forskola = false } = {}) {
   const l = [...new Map([...kopia(org), ...(ind.kompetenser || []).filter(k => !forskola || FORSKOLA.includes(k.id))].map(k => [k.id, k])).values()];
   const DELAR = forskola ? [["morgon", "Tidig och Mellan"], ["kvall", "Sen"]] : DELAR_STD, DAGTYPER = forskola ? ["vardag"] : ["vardag", "helg"];
-  const pers = ind.personal || [], krav = ind.kompetenskrav || [];
+  const pers = ind.personal || [], krav = ind.kompetenskrav || [], team = ind.team || [];
   const kravRad = (k, n) => {
     const per = perDag(k.behov);
     return `<tr><td><select data-kk="${n}" data-kf="kompetens" aria-label="Kompetens">${l.map(x => `<option value="${esc(x.id)}"${x.id === k.kompetens ? " selected" : ""}>${esc(x.namn)}</option>`).join("")}</select></td>
+      ${team.length ? `<td><select data-kk="${n}" data-kf="team" aria-label="Gäller"><option value="">Hela enheten</option>${team.map(t => `<option value="${esc(t.id)}"${t.id === k.team ? " selected" : ""}>${esc(t.namn || t.id)}</option>`).join("")}</select></td>` : ""}
       ${DAGTYPER.map(dag => DELAR.map(([d]) => `<td><input type="number" min="0" max="20" inputmode="numeric" data-kk="${n}" data-kf="${dag}.${d}" value="${per[dag === "vardag" ? 0 : 5][d] || ""}" placeholder="0" style="width:56px" aria-label="${dag} ${DELTEXT[d]}"></td>`).join("")).join("")}
       <td><button class="liten fara" data-kk-bort="${n}" aria-label="Ta bort kravet">×</button></td></tr>`;
   };
   const avvikande = krav.some(k => Object.keys(k.behov || {}).some(x => DAGAR.includes(x)));
   return `<p class="dampad liten">Vilka kompetenser medarbetarna har, och hur många med en kompetens som behövs på passen. Kraven väger direkt efter behovet: motorn väljer vilka som arbetar så att kraven täcks, men lägger aldrig ett extra pass för det. Det som inte går syns som kompetensvakanser. Listan med kompetenser ändras på sidan Organisation.</p>
     <h3>Kompetenskrav</h3>
-    ${krav.length ? `<div class="rull"><table class="form komp-krav"><thead><tr><th rowspan="2">Kompetens</th>${DAGTYPER.map(d => `<th colspan="${DELAR.length}">${d === "vardag" ? "Vardag" : "Helg"}, minst</th>`).join("")}<th rowspan="2"></th></tr>
+    ${krav.length ? `<div class="rull"><table class="form komp-krav"><thead><tr><th rowspan="2">Kompetens</th>${team.length ? `<th rowspan="2">Gäller</th>` : ""}${DAGTYPER.map(d => `<th colspan="${DELAR.length}">${d === "vardag" ? "Vardag" : "Helg"}, minst</th>`).join("")}<th rowspan="2"></th></tr>
       <tr>${DAGTYPER.map(() => DELAR.map(([, t]) => `<th>${t}</th>`).join("")).join("")}</tr></thead><tbody>${krav.map(kravRad).join("")}</tbody></table></div>
-      ${avvikande ? `<p class="dampad liten">Något krav har egna värden för en enskild veckodag. De ligger kvar; tabellen visar vardag och helg.</p>` : ""}` : `<p class="dampad liten">Inga krav än.</p>`}
+      ${avvikande ? `<p class="dampad liten">Något krav har egna värden för en enskild veckodag. De ligger kvar; tabellen visar vardag och helg.</p>` : ""}
+      ${team.length ? `<p class="dampad liten">Ett krav för ett team gäller dem som arbetar i teamet. Saknas kompetensen i ett team byter motorn med ett annat team som har den, utan att antalet i teamen ändras.</p>` : ""}` : `<p class="dampad liten">Inga krav än.</p>`}
     <p class="chips"><button data-kk-ny="1">+ Kompetenskrav</button></p>
     ${krav.length ? `<h3>Kompetensbalans</h3>${balansKort(ind, org)}` : ""}
     <h3>Medarbetarnas kompetenser</h3>
@@ -233,7 +237,7 @@ function tackningKort(res, ind) {
   return `<section class="kort komp-kort"><h2>Kompetens</h2>
     <p class="dampad liten">${summa ? `${summa} gånger saknas någon med en kompetens som krävs (kompetensvakanser). Motorn har valt vilka som arbetar så att så många krav som möjligt täcks, utan extra pass och utan att behovet blir sämre.` : "Alla kompetenskrav är täckta."}</p>
     <div class="rull"><table class="jamfor"><thead><tr><th>Krav</th><th class="tal">Pass med krav</th><th class="tal">Täckta</th><th class="tal">Saknas</th></tr></thead><tbody>
-    ${per.map(x => `<tr><td><b>${esc(x.k.namn)}</b></td><td class="tal">${x.behov}</td><td class="tal">${x.behov - x.saknas}</td><td class="tal${x.saknas ? " minus" : ""}">${x.saknas || "–"}</td></tr>`).join("")}</tbody></table></div>
+    ${per.map(x => `<tr><td><b>${esc(x.k.namn)}</b>${x.k.team ? ` <span class="dampad liten">${esc(((ind && ind.team) || []).find(t => t.id === x.k.team)?.namn || x.k.team)}</span>` : ""}</td><td class="tal">${x.behov}</td><td class="tal">${x.behov - x.saknas}</td><td class="tal${x.saknas ? " minus" : ""}">${x.saknas || "–"}</td></tr>`).join("")}</tbody></table></div>
     ${per.filter(x => x.brist.length).map(x => `<p class="liten" style="margin:8px 0 0"><b>${esc(x.k.namn)} saknas:</b> ${x.brist.slice(0, 8).map(r => `v${r.vecka} ${r.veckodag} ${DELTEXT[r.dygnsdel]}`).join(", ")}${x.brist.length > 8 ? ` och ${x.brist.length - 8} till` : ""}.</p>`).join("")}
     ${U.length ? `<h3 style="margin-top:12px">Förslag på utbildning</h3><ul class="punkter liten">${U.map(u => `<li><b>${esc(u.namn)}:</b> ${u.forslag.length ? u.forslag.map(f => `${esc(f.pid)} (arbetar ${f.pass} av passen där den saknas)`).join(", ") : "ingen arbetar de passen"}. Med kompetensen hade de kunnat täcka bristen utan att schemat ändras.</li>`).join("")}</ul>` : ""}</section>`;
 }

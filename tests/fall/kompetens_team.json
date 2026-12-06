@@ -1,0 +1,208 @@
+{
+  "beskrivning": "Kompetenskrav per team (beslut 43): varje team ska ha minst en undersköterska på dagpasset varje dag. Team 1 har ingen egen undersköterska, team 2 har fyra och team 3 två. Teamfördelningen byter en undersköterska från ett annat team mot en utan, så att alla team täcks utan att antalet i teamen ändras. Ska gå att lösa utan avtalsbrott och utan kompetensvakanser.",
+  "forvantat": {
+    "status": "OK",
+    "validering_utan_fel": true,
+    "kompetensvakanser": 0
+  },
+  "enhet": "Test – kompetens per team",
+  "veckor": 4,
+  "cykliskt": true,
+  "behov": {
+    "vardag": {
+      "morgon": 6,
+      "kvall": 4
+    },
+    "helg": {
+      "morgon": 4,
+      "kvall": 3
+    }
+  },
+  "team": [
+    {
+      "id": "T1",
+      "namn": "Team 1",
+      "behov": {
+        "vardag": {
+          "morgon": 2,
+          "kvall": 2
+        },
+        "helg": {
+          "morgon": 2,
+          "kvall": 1
+        }
+      }
+    },
+    {
+      "id": "T2",
+      "namn": "Team 2",
+      "behov": {
+        "vardag": {
+          "morgon": 2,
+          "kvall": 1
+        },
+        "helg": {
+          "morgon": 1,
+          "kvall": 1
+        }
+      }
+    },
+    {
+      "id": "T3",
+      "namn": "Team 3",
+      "behov": {
+        "vardag": {
+          "morgon": 2,
+          "kvall": 1
+        },
+        "helg": {
+          "morgon": 1,
+          "kvall": 1
+        }
+      }
+    }
+  ],
+  "kompetenser": [
+    {
+      "id": "usk",
+      "namn": "Undersköterska",
+      "kort": "USK"
+    }
+  ],
+  "kompetenskrav": [
+    {
+      "id": "K1",
+      "kompetens": "usk",
+      "team": "T1",
+      "behov": {
+        "alla": {
+          "morgon": 1
+        }
+      }
+    },
+    {
+      "id": "K2",
+      "kompetens": "usk",
+      "team": "T2",
+      "behov": {
+        "alla": {
+          "morgon": 1
+        }
+      }
+    },
+    {
+      "id": "K3",
+      "kompetens": "usk",
+      "team": "T3",
+      "behov": {
+        "alla": {
+          "morgon": 1
+        }
+      }
+    }
+  ],
+  "personal": [
+    {
+      "id": "A1",
+      "grad": 1,
+      "team": "T1"
+    },
+    {
+      "id": "A2",
+      "grad": 1,
+      "team": "T1"
+    },
+    {
+      "id": "A3",
+      "grad": 0.5,
+      "team": "T1"
+    },
+    {
+      "id": "A4",
+      "grad": 1,
+      "team": "T1"
+    },
+    {
+      "id": "A5",
+      "grad": 1,
+      "team": "T1"
+    },
+    {
+      "id": "A6",
+      "grad": 0.9,
+      "team": "T1"
+    },
+    {
+      "id": "A7",
+      "grad": 1,
+      "team": "T2",
+      "kompetenser": [
+        "usk"
+      ]
+    },
+    {
+      "id": "A8",
+      "grad": 0.8,
+      "team": "T2",
+      "kompetenser": [
+        "usk"
+      ]
+    },
+    {
+      "id": "A9",
+      "grad": 1,
+      "team": "T2",
+      "kompetenser": [
+        "usk"
+      ]
+    },
+    {
+      "id": "A10",
+      "grad": 1,
+      "team": "T2",
+      "kompetenser": [
+        "usk"
+      ]
+    },
+    {
+      "id": "A11",
+      "grad": 1,
+      "team": "T2"
+    },
+    {
+      "id": "A12",
+      "grad": 1,
+      "team": "T2"
+    },
+    {
+      "id": "A13",
+      "grad": 1,
+      "team": "T3",
+      "kompetenser": [
+        "usk"
+      ]
+    },
+    {
+      "id": "A14",
+      "grad": 1,
+      "team": "T3",
+      "kompetenser": [
+        "usk"
+      ]
+    },
+    {
+      "id": "A15",
+      "grad": 1,
+      "team": "T3"
+    },
+    {
+      "id": "A16",
+      "grad": 0.75,
+      "team": "T3"
+    }
+  ],
+  "onskemal": [],
+  "losare": {
+    "tid_per_steg_s": 15
+  }
+}

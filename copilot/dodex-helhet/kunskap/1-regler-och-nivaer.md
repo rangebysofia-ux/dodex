@@ -36,7 +36,7 @@ Säg "bryter mot avtalet" bara för nivåerna lag och avtal. Lokala regler får 
 ## Mjuka mål, i prioritetsordning
 
 1. Vakanser: behovet per dag, dygnsdel och klockslag. Varje pass som saknas är en vakans.
-2. Kompetens: minst så många med en kompetens per pass (till exempel läkemedelsdelegering). Inga extra pass för kompetensens skull.
+2. Kompetens: minst så många med en kompetens per pass (till exempel läkemedelsdelegering). Inga extra pass för kompetensens skull. Kravet kan gälla hela enheten eller ett team (grupp), till exempel undersköterska på varje pass i ett trygghetsboende och körkort i hemtjänstgrupperna (beslut 43).
 3. Aktiviteter (APT, handledning) med rätt antal deltagare.
 4. Vila mellan nattblock, helst 48 timmar.
 5. Team: varje team täcks helst av egen personal.

@@ -221,6 +221,9 @@ class Kompetenskrav(Strikt):
     id: Optional[str] = Field(default=None, max_length=40)
     kompetens: str = Field(min_length=1, max_length=40)
     behov: dict[str, dict[str, int]] = Field(default_factory=dict)
+    # kravet gäller ett team (grupp) i stället för hela enheten: minst så många med kompetensen bland dem som arbetar i
+    # teamet (användarens beslut 2026-12-06, beslut 43 i regelhierarki.md)
+    team: Optional[str] = Field(default=None, max_length=40)
 
     @field_validator("behov")
     @classmethod
@@ -444,6 +447,10 @@ def _helhet(d: dict) -> list[str]:
     okanda_krav = sorted({str(k.get("kompetens")) for k in d.get("kompetenskrav") or [] if isinstance(k, dict) and str(k.get("kompetens")) not in komp})
     if okanda_krav:
         fel.append(f"Ett kompetenskrav gäller en kompetens som inte finns i enhetens lista: {', '.join(okanda_krav)}.")
+    team_id = {str(t.get("id")) for t in d.get("team") or [] if isinstance(t, dict)}
+    okanda_kt = sorted({str(k.get("team")) for k in d.get("kompetenskrav") or [] if isinstance(k, dict) and k.get("team") and str(k.get("team")) not in team_id})
+    if okanda_kt:
+        fel.append(f"Ett kompetenskrav gäller ett team som inte finns: {', '.join(okanda_kt)}.")
     regler = d.get("regler") if isinstance(d.get("regler"), dict) else {}
     okanda = sorted(set(regler) - set(STANDARDREGLER))
     if okanda:

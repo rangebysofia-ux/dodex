@@ -355,11 +355,13 @@ const GRANSKNING = (() => {
         }
         return v;
       };
+      const tnamn = Object.fromEntries((indata.team || []).map(t => [t.id, t.namn || t.id]));
       for (const k of krav) for (let d = 0; d < N; d++) for (const del of ["morgon", "kvall", "natt"]) {
         const b = kbehov(k, d % 7, del); if (!b) continue;
-        let n = 0;
-        for (const [pid, rad] of Object.entries(schema)) { const x = rad[d]; if (x && x.dygnsdel === del && (har[pid] || []).includes(k.kompetens)) n++; }
-        if (n < b) brott("KOMPETENS", null, `${dagText(d)} ${DELK[del]}: ${n} av ${b} med ${knamn[k.kompetens] || k.kompetens} i tjänst.`, false);
+        let n = 0;  // krav per team (beslut 43): bara pass som arbetas i teamet räknas
+        for (const [pid, rad] of Object.entries(schema)) { const x = rad[d]; if (x && x.dygnsdel === del && (har[pid] || []).includes(k.kompetens) && (!k.team || x.team === k.team)) n++; }
+        const i = k.team ? ` i ${tnamn[k.team] || k.team}` : "";
+        if (n < b) brott("KOMPETENS", null, `${dagText(d)} ${DELK[del]}${i}: ${n} av ${b} med ${knamn[k.kompetens] || k.kompetens} i tjänst.`, false);
       }
     }
 

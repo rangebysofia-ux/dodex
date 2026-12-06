@@ -155,7 +155,8 @@ def justera(indata, schema, grund=None):
     extra = {}
     if prob.get("team"):
         hem = {p["id"]: p.get("team") for p in prob["personer"]}
-        tack = fordela_team(nytt, prob["team"], hem, W * 7)
+        tack = fordela_team(nytt, prob["team"], hem, W * 7, prob.get("kompetenskrav"),
+                            {p["id"]: p.get("kompetenser", set()) for p in prob["personer"]})
         kpi["team_lan"] = sum(x["inlanade"] for x in tack)
         kpi["team_saknas"] = sum(x["saknas"] for x in tack)
         for pid, k in personer.items():
@@ -177,7 +178,8 @@ def justera(indata, schema, grund=None):
     if prob.get("kompetenskrav"):
         kt = kompetens_tackning(nytt, prob["kompetenskrav"], {p["id"]: p.get("kompetenser", set()) for p in prob["personer"]}, W * 7)
         kpi["kompetensvakanser"] = sum(x["saknas"] for x in kt)
-        extra["kompetenskrav"] = [{"id": k["id"], "kompetens": k["kompetens"], "namn": k["namn"]} for k in prob["kompetenskrav"]]
+        extra["kompetenskrav"] = [{"id": k["id"], "kompetens": k["kompetens"], "namn": k["namn"], **({"team": k["team"]} if k.get("team") else {})}
+                                  for k in prob["kompetenskrav"]]
         extra["kompetens_tackning"] = kt
     return {"status": "OK", "enhet": prob["enhet"], "veckor": W, "cykliskt": prob["cykliskt"],
             "steg": (grund or {}).get("steg", []), "kpi": kpi, "personer": personer, "vakanser": vakanser,

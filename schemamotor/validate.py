@@ -529,17 +529,20 @@ def kontrollera(indata, schema_dok):
                         return int(x.get(del_, 0) or 0)
                     v = int(x.get(del_, 0) or 0)
             return v
+        tnamn = {t.get("id"): t.get("namn") or t.get("id") for t in indata.get("team") or []}
         for k in krav:
             namn_k = knamn.get(k.get("kompetens"), k.get("kompetens"))
+            kt = k.get("team")  # krav per team (beslut 43): bara pass som arbetas i teamet räknas
             for d in range(N):
                 for del_ in ("morgon", "kvall", "natt"):
                     b = kbehov(k, d % 7, del_)
                     if not b:
                         continue
                     n = sum(1 for pid, rad in schema.items() if d < len(rad) and (x := rad[d]) and x.get("dygnsdel") == del_
-                            and k.get("kompetens") in har.get(pid, ()))
+                            and k.get("kompetens") in har.get(pid, ()) and (not kt or x.get("team") == kt))
                     if n < b:
-                        brott("KOMPETENS", None, f"{dag_text(d)} {DELTEXT.get(del_, del_)}: {n} av {b} med {namn_k} i tjänst.", hard=False)
+                        var = f" i {tnamn.get(kt, kt)}" if kt else ""
+                        brott("KOMPETENS", None, f"{dag_text(d)} {DELTEXT.get(del_, del_)}{var}: {n} av {b} med {namn_k} i tjänst.", hard=False)
 
     # behov
     behov = [{} for _ in range(7)]

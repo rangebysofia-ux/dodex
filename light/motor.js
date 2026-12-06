@@ -269,8 +269,58 @@ const MOTOR = (() => {
         const idx = nyckel === "vardag" ? [0, 1, 2, 3, 4] : nyckel === "helg" ? [5, 6] : nyckel === "alla" ? [0, 1, 2, 3, 4, 5, 6] : [DAGAR.indexOf(nyckel)];
         for (const j of idx) if (j >= 0) b[j] = [0, v.morgon || 0, v.kvall || 0, v.natt || 0];
       }
-      return { id: k.id || `K${i + 1}`, kompetens: k.kompetens, namn: namn[k.kompetens] || k.kompetens, behov: b };
+      return { id: k.id || `K${i + 1}`, kompetens: k.kompetens, namn: namn[k.kompetens] || k.kompetens, behov: b, ...(k.team ? { team: k.team } : {}) };
     });
+  }
+
+  // Det motorn räknar med per kompetens (som build.py): krav per team (beslut 43) läggs ihop, och minst ett krav för
+  // hela enheten. Vilka som arbetar i vilket team bestäms efteråt i fordelaTeam, som byter så att kompetensen hamnar rätt.
+  function kompetensKost(krav) {
+    const per = {};
+    for (const k of krav) {
+      const x = per[k.kompetens] || (per[k.kompetens] = { kompetens: k.kompetens, hela: Array.from({ length: 7 }, () => [0, 0, 0, 0]), teamen: Array.from({ length: 7 }, () => [0, 0, 0, 0]) });
+      for (let wd = 0; wd < 7; wd++) for (let del = 1; del <= 3; del++) {
+        if (k.team) x.teamen[wd][del] += k.behov[wd][del]; else x.hela[wd][del] = Math.max(x.hela[wd][del], k.behov[wd][del]);
+      }
+    }
+    return Object.values(per).map(x => ({ kompetens: x.kompetens, behov: x.hela.map((r, wd) => r.map((v, del) => Math.max(v, x.teamen[wd][del]))) }));
+  }
+
+  // Byt personer mellan team så att teamens kompetenskrav täcks (som kompetensbyten i build.py). Ett byte görs bara
+  // om det som saknas i alla teamkrav tillsammans minskar; bland sådana byten väljs det som ger minst lån.
+  function kompetensbyten(plats, krav, komp, d, ti, hem, lan) {
+    const akt = krav.map(k => [k.team, k.kompetens, k.behov[d % 7][ti] || 0]).filter(x => x[2] && plats[x[0]]);
+    if (!akt.length) return;
+    const har = (p, kid) => (komp[p] || new Set()).has(kid);
+    const antal = (t, kid) => plats[t].filter(p => har(p, kid)).length;
+    const saknas = () => akt.reduce((s, [t, kid, a]) => s + Math.max(0, a - antal(t, kid)), 0);
+    const byt = (t, u, q, r) => { plats[u].splice(plats[u].indexOf(q), 1); plats[t].splice(plats[t].indexOf(r), 1); plats[t].push(q); plats[u].push(r); };
+    for (let varv = 0; varv < 4 * akt.length + 4; varv++) {
+      const fore = saknas(); if (!fore) return;
+      let basta = null;
+      for (const [t, kid, a] of akt) {
+        if (antal(t, kid) >= a) continue;
+        for (const u of Object.keys(plats)) {
+          if (u === t) continue;
+          for (const q of [...plats[u]]) {
+            if (!har(q, kid)) continue;
+            for (const r of [...plats[t]]) {
+              if (har(r, kid)) continue;
+              byt(t, u, q, r); const efter = saknas(); byt(u, t, q, r);
+              if (efter < fore) {
+                const lanen = (hem[q] !== t) + (hem[r] !== u) - (hem[q] !== u) - (hem[r] !== t);
+                const n = [efter, lanen, (lan[q] || 0) + (lan[r] || 0)];
+                if (!basta || n[0] < basta[0][0] || (n[0] === basta[0][0] && (n[1] < basta[0][1] || (n[1] === basta[0][1] && n[2] < basta[0][2])))) basta = [n, t, u, q, r];
+              }
+            }
+          }
+        }
+      }
+      if (!basta) return;
+      const [, t, u, q, r] = basta;
+      byt(t, u, q, r);
+      lan[q] = (lan[q] || 0) + (hem[q] !== t ? 1 : 0); lan[r] = (lan[r] || 0) + (hem[r] !== u ? 1 : 0);
+    }
   }
 
   // Hur många med kompetensen som arbetar varje dag och dygnsdel med ett krav (samma som kompetens_tackning i build.py).
@@ -278,8 +328,9 @@ const MOTOR = (() => {
     const rader = [];
     for (const k of krav) for (let d = 0; d < N; d++) for (const [ti, del] of [[1, "morgon"], [2, "kvall"], [3, "natt"]]) {
       const b = k.behov[d % 7][ti]; if (!b) continue;
-      const med = Object.keys(schema).filter(pid => schema[pid][d] && schema[pid][d].dygnsdel === del && (komp[pid] || new Set()).has(k.kompetens));
-      rader.push({ krav: k.id, kompetens: k.kompetens, namn: k.namn, dag: d, vecka: Math.floor(d / 7) + 1, veckodag: DAGAR[d % 7], dygnsdel: del,
+      const med = Object.keys(schema).filter(pid => schema[pid][d] && schema[pid][d].dygnsdel === del && (komp[pid] || new Set()).has(k.kompetens)
+        && (!k.team || schema[pid][d].team === k.team));
+      rader.push({ krav: k.id, kompetens: k.kompetens, namn: k.namn, ...(k.team ? { team: k.team } : {}), dag: d, vecka: Math.floor(d / 7) + 1, veckodag: DAGAR[d % 7], dygnsdel: del,
         behov: b, i_tjanst: med.length, med, saknas: Math.max(0, b - med.length) });
     }
     return rader;
@@ -300,7 +351,7 @@ const MOTOR = (() => {
   // Vilket team varje pass arbetar i (samma fördelning som fordela_team i build.py): var och en i sitt hemteam;
   // där ett team har färre än sitt behov lånas först de utan hemteam, sedan från team med fler än sitt behov –
   // den som har lånats ut minst först. Sätter team på passen och returnerar täckningen per dag, dygnsdel och team.
-  function fordelaTeam(schema, team, hem, N) {
+  function fordelaTeam(schema, team, hem, N, krav, komp) {
     const tids = team.map(t => t.id), lan = {}, rader = [];
     Object.keys(schema).forEach(q => (lan[q] = 0));
     for (let d = 0; d < N; d++) for (const [ti, del] of [[1, "morgon"], [2, "kvall"], [3, "natt"]]) {
@@ -327,6 +378,7 @@ const MOTOR = (() => {
           plats[t].push(g); lan[g]++; in_[t]++;
         }
       }
+      if (krav && krav.length) kompetensbyten(plats, krav.filter(k => k.team && plats[k.team]), komp || {}, d, ti, hem, lan);
       for (const t of tids) for (const q of plats[t]) schema[q][d] = { ...schema[q][d], team: t };
       for (const q of fria) { const { team: _, ...v } = schema[q][d]; schema[q][d] = v; }
       for (const t of tids) if (behov[t] || plats[t].length) rader.push({ dag: d, vecka: Math.floor(d / 7) + 1, veckodag: DAGAR[d % 7], dygnsdel: del, team: t,
@@ -584,12 +636,13 @@ const MOTOR = (() => {
     }
 
     // kompetens: saknade med kompetensen per dag (krav minus de med kompetensen som arbetar dygnsdelen)
-    const harKomp = pr.kompetens && pr.kompetens.length > 0;
-    const kompPers = harKomp ? pr.kompetens.map(k => pers.map((p, pi) => p.komp && p.komp.has(k.kompetens) ? pi : -1).filter(pi => pi >= 0)) : [];
+    const kKost = pr.kompetens && pr.kompetens.length ? kompetensKost(pr.kompetens) : [];
+    const harKomp = kKost.length > 0;
+    const kompPers = harKomp ? kKost.map(k => pers.map((p, pi) => p.komp && p.komp.has(k.kompetens) ? pi : -1).filter(pi => pi >= 0)) : [];
     function kompDag(X, d) {
       if (!harKomp) return 0;
       let k = 0;
-      pr.kompetens.forEach((kr, ki) => { for (let del = 1; del <= 3; del++) { const b = kr.behov[d % 7][del]; if (!b) continue; let n = 0; for (const pi of kompPers[ki]) if (delAv(X[pi][d]) === del) n++; if (n < b) k += b - n; } });
+      kKost.forEach((kr, ki) => { for (let del = 1; del <= 3; del++) { const b = kr.behov[d % 7][del]; if (!b) continue; let n = 0; for (const pi of kompPers[ki]) if (delAv(X[pi][d]) === del) n++; if (n < b) k += b - n; } });
       return k;
     }
 
@@ -798,7 +851,7 @@ const MOTOR = (() => {
     let teamDel = {};
     if (pr.team && pr.team.length) {
       const hem = Object.fromEntries(pers.map(p => [p.id, p.team]));
-      const tack = fordelaTeam(schema, pr.team, hem, N);
+      const tack = fordelaTeam(schema, pr.team, hem, N, pr.kompetens, Object.fromEntries(pers.map(p => [p.id, p.komp || new Set()])));
       for (const p of pers) { personer[p.id].team = p.team; personer[p.id].utlanad = schema[p.id].filter(v => v && p.team && v.team && v.team !== p.team).length; }
       teamDel = { team: pr.team.map(t => ({ id: t.id, namn: t.namn })), team_tackning: tack,
         _kpi: { team_lan: tack.reduce((s, x) => s + x.inlanade, 0), team_saknas: tack.reduce((s, x) => s + x.saknas, 0) } };
@@ -821,7 +874,7 @@ const MOTOR = (() => {
     let kompDel = {};
     if (pr.kompetens && pr.kompetens.length) {
       const tack = kompetensTackning(schema, pr.kompetens, Object.fromEntries(pers.map(p => [p.id, p.komp])), N);
-      kompDel = { kompetenskrav: pr.kompetens.map(k => ({ id: k.id, kompetens: k.kompetens, namn: k.namn })), kompetens_tackning: tack };
+      kompDel = { kompetenskrav: pr.kompetens.map(k => ({ id: k.id, kompetens: k.kompetens, namn: k.namn, ...(k.team ? { team: k.team } : {}) })), kompetens_tackning: tack };
       teamKpi.kompetensvakanser = tack.reduce((s, x) => s + x.saknas, 0);
     }
     return {
@@ -1110,7 +1163,7 @@ const MOTOR = (() => {
     return { forvantade_vakanser: vakHelg + vakVDK + vakVN, behovDK, tillDK, behovN, tillN, helger, atgarder, extra_helgpass: extraAnvanda };
   }
 
-  return { los, balans, forbered, teamFor, fordelaTeam, kompFor, kompetensTackning, DAGAR };
+  return { los, balans, forbered, teamFor, fordelaTeam, kompFor, kompetensTackning, kompetensKost, DAGAR };
 })();
 
 if (typeof module !== "undefined") module.exports = MOTOR;

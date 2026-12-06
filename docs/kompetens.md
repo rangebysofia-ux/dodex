@@ -47,6 +47,7 @@ Regeln **KOMPETENS** (nivå verksamhet) i `validate.py` och `light/granskning.js
 
 - `kompetenser`: enhetens lista. Gränssnittet skriver den från organisationens lista med de kompetenser som används.
 - `kompetenskrav[].behov` anges som enhetens behov (vardag, helg, alla eller en veckodag, och morgon, kväll och natt) och betyder *minst så många med kompetensen*.
+- `kompetenskrav[].team` (valfritt): kravet gäller ett team i stället för hela enheten, se *Krav per team* nedan.
 - Indatakontrollen avvisar kompetenser och krav som inte finns i enhetens lista, och dubbletter.
 - Resultatet får `kompetenskrav`, `kompetens_tackning` (per dag, dygnsdel och krav: behov, i tjänst, vilka, saknas) och nyckeltalet `kompetensvakanser`. `justera.py` räknar om täckningen efter en handjustering.
 
@@ -57,3 +58,13 @@ Regeln **KOMPETENS** (nivå verksamhet) i `validate.py` och `light/granskning.js
 - Gränssnittet: `schemawebb/statisk/kompetens.js` (KOMP), som delas av webben och lättversionen.
 - Webben: `GET` och `PUT /api/kompetenser`, där `null` betyder startlistan. Lättversionen: dokumentet `kompetenser` i användarens lagring.
 - Testfall: `tests/fall/kompetens_delegering.json` (går att täcka) och `tests/fall/kompetens_brist.json` (bara en har delegering, så det blir kompetensvakanser). Tester: `tests/test_kompetens.py`.
+
+## Krav per team
+
+Användarens beslut 2026-12-06 (beslut 43 i `regelhierarki.md`). I en enhet med team (grupper, avdelningar) kan ett kompetenskrav gälla ett team: minst så många med kompetensen bland dem som arbetar i teamet, till exempel minst en undersköterska på varje pass i grupp 1 och minst en med körkort i grupp 2–4.
+
+- **Gränssnittet:** fliken Kompetens har kolumnen *Gäller* (Hela enheten eller ett team) när enheten har team.
+- **Motorn:** vem som arbetar i vilket team bestäms efter schemat (`fordela_team`, docs/team.md). Modellen kräver därför att så många med kompetensen arbetar dygnsdelen som teamens krav tillsammans, och minst ett krav för hela enheten med samma kompetens. Mjukt, på samma nivå som andra kompetenskrav.
+- **Teamfördelningen** (`kompetensbyten` i `build.py`, samma i `light/motor.js`): saknar ett team kompetensen byts en person med kompetensen från ett annat team mot en utan. Ett byte görs bara om det som saknas i alla teamkrav tillsammans minskar; bland sådana byten väljs det som ger minst lån. Antalet i varje team ändras inte, så behovet per team påverkas inte.
+- **Granskningen** (regel KOMPETENS i `validate.py` och `light/granskning.js`) räknar bara pass som arbetas i teamet och skriver teamets namn i varningen.
+- Testfall: `tests/fall/kompetens_team.json` och `tests/test_kompetens_team.py`.
